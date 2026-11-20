@@ -1,285 +1,124 @@
-import { daysFromToday } from 'src/utils/dateHelpers'
+import { daysFromToday, parseAnyDate } from 'src/utils/dateHelpers'
+import { humanizeString } from 'src/utils/appHelpers'
 import { sortByDate } from 'src/utils/sortHelpers'
 
 export { sortByDate }
 
 export const RECEIVED = 'RECEIVED'
-export const ACCEPTED = 'ACCEPTED'
+export const VERIFIED = 'VERIFIED'
+export const SELECTED = 'SELECTED'
+export const PO_GENERATED = 'PO_GENERATED'
+export const CLOSED = 'CLOSED'
 export const REJECTED = 'REJECTED'
-
-export const WORKFLOW_STATES = [RECEIVED, ACCEPTED, REJECTED]
-export const TERMINAL_STATES = [ACCEPTED, REJECTED]
-export const IN_FLIGHT_STATES = WORKFLOW_STATES.filter((state) => !TERMINAL_STATES.includes(state))
-
-// How the supplier answered, independent of where the quotation sits in our workflow.
-export const QUOTED = 'QUOTED'
-export const PARTIAL = 'PARTIAL'
-export const DECLINED = 'DECLINED'
-
-export const RESPONSE_TYPES = [QUOTED, PARTIAL, DECLINED]
+export const CANCELLED = 'CANCELLED'
 
 export const PROGRESS_META = {
-  [RECEIVED]: { label: 'Received', color: 'teal', icon: 'mark_email_read' },
-  [ACCEPTED]: { label: 'Accepted', color: 'positive', icon: 'verified' },
-  [REJECTED]: { label: 'Rejected', color: 'negative', icon: 'block' }
+  [RECEIVED]: { label: 'Received', color: 'warning', icon: 'mark_email_read' },
+  [VERIFIED]: { label: 'Verified', color: 'positive', icon: 'verified' },
+  [SELECTED]: { label: 'Selected', color: 'primary', icon: 'how_to_reg' },
+  [PO_GENERATED]: { label: 'PO Generated', color: 'teal', icon: 'receipt_long' },
+  [CLOSED]: { label: 'Closed', color: 'grey-7', icon: 'lock' },
+  [REJECTED]: { label: 'Rejected', color: 'negative', icon: 'block' },
+  [CANCELLED]: { label: 'Cancelled', color: 'negative', icon: 'cancel' }
 }
 
-// The workflow vocabulary plus the response types, so a card showing both reads one map.
-export const RESPONSE_META = {
-  ...PROGRESS_META,
-  [QUOTED]: { label: 'Quoted', color: 'primary', icon: 'price_check' },
-  [PARTIAL]: { label: 'Partial', color: 'warning', icon: 'rule' },
-  [DECLINED]: { label: 'Declined', color: 'negative', icon: 'do_not_disturb' }
-}
-
+export const WORKFLOW_STATES = Object.keys(PROGRESS_META)
+export const TERMINAL_STATES = [PO_GENERATED, CLOSED, REJECTED, CANCELLED]
+export const IN_FLIGHT_STATES = [RECEIVED, VERIFIED, SELECTED]
 export const FALLBACK_META = { label: '—', color: 'grey-6', icon: 'help_outline' }
+export const PROGRESS_COLORS = Object.fromEntries(WORKFLOW_STATES.map(state => [state, PROGRESS_META[state].color]))
+export const PROGRESS_ICONS = Object.fromEntries(WORKFLOW_STATES.map(state => [state, PROGRESS_META[state].icon]))
+export const PROGRESS_LABELS = Object.fromEntries(WORKFLOW_STATES.map(state => [state, PROGRESS_META[state].label]))
 
-export const PROGRESS_COLORS = Object.fromEntries(
-  Object.entries(PROGRESS_META).map(([state, meta]) => [state, meta.color]))
-export const PROGRESS_ICONS = Object.fromEntries(
-  Object.entries(PROGRESS_META).map(([state, meta]) => [state, meta.icon]))
-export const PROGRESS_LABELS = Object.fromEntries(
-  Object.entries(PROGRESS_META).map(([state, meta]) => [state, meta.label]))
+const YES_NO = ['Yes', 'No']
+const WITH_PARTIAL = [...YES_NO, 'Partial']
 
-export const EXTRA_CHARGE_KEYS = ['tax', 'freight', 'commission', 'handling', 'other']
-
-export const EXTRA_CHARGE_LABELS = {
-  tax: 'Tax',
-  freight: 'Freight',
-  commission: 'Commission',
-  handling: 'Handling',
-  other: 'Other'
+export const HEADER_FULFILLMENT_OPTIONS = {
+  ItemFulfillment: YES_NO, QuantityFulfillment: YES_NO,
+  DeliveryFulfillment: WITH_PARTIAL, QualityFulfillment: WITH_PARTIAL
 }
+export const ITEM_FULFILLMENT_OPTIONS = { QualityFulfillment: ['LOW', 'SAME', 'HIGH'], DeliveryFulfillment: YES_NO }
+export const EXTRA_CHARGE_KEYS = ['freight', 'commission', 'handling', 'other']
+export const EXTRA_CHARGE_LABELS = Object.fromEntries(EXTRA_CHARGE_KEYS.map(key => [key, humanizeString(key)]))
 
 export const PROGRESS_STAMP_PREFIX = {
-  [REJECTED]: 'ProgressRejected'
+  [VERIFIED]: 'ProgressVerified', [SELECTED]: 'ProgressSelected',
+  [REJECTED]: 'ProgressRejected', [CANCELLED]: 'ProgressCancelled', [CLOSED]: 'ProgressClosed'
+}
+export const WORKFLOW_STAMPS = Object.entries(PROGRESS_STAMP_PREFIX)
+  .map(([state, prefix]) => ({ state, prefix, title: PROGRESS_LABELS[state] }))
+
+export const QUOTATION_ACTIONS = {
+  Verify: { from: RECEIVED, to: VERIFIED, comment: 'optional' },
+  Reject: { from: [RECEIVED, VERIFIED], to: REJECTED, comment: 'required' },
+  Cancel: { from: RECEIVED, to: CANCELLED, comment: 'required' },
+  Select: { from: VERIFIED, to: SELECTED },
+  Deselect: { from: SELECTED, to: VERIFIED },
+  Close: { from: IN_FLIGHT_STATES, to: CLOSED, comment: 'optional' }
 }
 
-export const WORKFLOW_STAMPS = [
-  { state: REJECTED, prefix: 'ProgressRejected', title: 'Rejected' }
-]
+const text = value => String(value ?? '').trim()
 
-const text = (value) => String(value ?? '').trim()
-const asRow = (value) => (value && typeof value === 'object' ? value : {})
+export const progressOf = row => text(row?.Progress).toUpperCase()
+export const progressColor = state => PROGRESS_COLORS[text(state).toUpperCase()] || FALLBACK_META.color
+export const progressIcon = state => PROGRESS_ICONS[text(state).toUpperCase()] || FALLBACK_META.icon
+export const progressLabel = state => PROGRESS_LABELS[text(state).toUpperCase()] || text(state) || FALLBACK_META.label
+export const chargeLabel = key => EXTRA_CHARGE_LABELS[text(key)] || text(key)
+export const isReceived = row => progressOf(row) === RECEIVED
+export const isVerified = row => progressOf(row) === VERIFIED
+export const isRejected = row => progressOf(row) === REJECTED
+export const isTerminal = row => TERMINAL_STATES.includes(progressOf(row))
+export const isActiveRow = row => !!row && text(row.Status || 'Active') === 'Active'
+export const isEditable = row => isActiveRow(row) && isReceived(row)
+export const isPoEligible = row => isActiveRow(row) && progressOf(row) === SELECTED
+export const isFullyFulfilledQuote = row => row?.ItemFulfillment === 'Yes' && row.QuantityFulfillment === 'Yes' &&
+  row.DeliveryFulfillment === 'Yes' && row.QualityFulfillment === 'Yes'
+export const isItemAvoided = item => text(item?.Avoided).toUpperCase() === 'YES'
 
-export function progressOf (row) {
-  return text(row?.Progress).toUpperCase() || RECEIVED
+export const canQuotationAction = (row, action) => {
+  if (!isActiveRow(row) || !Object.hasOwn(QUOTATION_ACTIONS, action)) return false
+  const { from } = QUOTATION_ACTIONS[action]
+  const progress = progressOf(row)
+  return Array.isArray(from) ? from.includes(progress) : progress === from
 }
 
-export function responseTypeOf (row) {
-  return text(row?.ResponseType).toUpperCase()
-}
+export const canReject = row => canQuotationAction(row, 'Reject')
 
-export function progressColor (state) {
-  return PROGRESS_META[text(state).toUpperCase()]?.color || FALLBACK_META.color
-}
+export const quotationActionsOf = row => Object.keys(QUOTATION_ACTIONS)
+  .filter(action => canQuotationAction(row, action))
+  .map(action => ({
+    action, column: 'Progress', columnValue: QUOTATION_ACTIONS[action].to,
+    comment: QUOTATION_ACTIONS[action].comment || '', confirm: !QUOTATION_ACTIONS[action].comment
+  }))
 
-export function progressIcon (state) {
-  return PROGRESS_META[text(state).toUpperCase()]?.icon || FALLBACK_META.icon
-}
+export const stampOf = (row, prefix) => ({
+  at: prefix ? text(row?.[`${prefix}At`]) : '', by: prefix ? text(row?.[`${prefix}By`]) : '',
+  comment: prefix ? text(row?.[`${prefix}Comment`]) : ''
+})
+export const settledAt = row => stampOf(row, PROGRESS_STAMP_PREFIX[progressOf(row)]).at || row?.Date || row?.CreatedAt || ''
+export const daysSince = value => -daysFromToday(value)
+export const daysToExpiry = row => daysFromToday(row?.ValidUntilDate)
+export const isExpired = row => daysToExpiry(row) < 0
 
-export function progressLabel (state) {
-  const raw = text(state).toUpperCase()
-  return PROGRESS_META[raw]?.label || raw || FALLBACK_META.label
-}
-
-export function responseColor (state) {
-  return RESPONSE_META[text(state).toUpperCase()]?.color || FALLBACK_META.color
-}
-
-export function responseIcon (state) {
-  return RESPONSE_META[text(state).toUpperCase()]?.icon || FALLBACK_META.icon
-}
-
-export function responseLabel (state) {
-  const raw = text(state).toUpperCase()
-  return RESPONSE_META[raw]?.label || raw || FALLBACK_META.label
-}
-
-export function chargeLabel (key) {
-  return EXTRA_CHARGE_LABELS[text(key)] || text(key)
-}
-
-export function isReceived (row) { return progressOf(row) === RECEIVED }
-export function isAccepted (row) { return progressOf(row) === ACCEPTED }
-export function isRejected (row) { return progressOf(row) === REJECTED }
-export function isTerminal (row) { return TERMINAL_STATES.includes(progressOf(row)) }
-
-export function isDeclined (row) { return responseTypeOf(row) === DECLINED }
-export function isPartial (row) { return responseTypeOf(row) === PARTIAL }
-export function isFullyQuoted (row) { return responseTypeOf(row) === QUOTED }
-
-export function isActiveRow (row) {
-  return text(asRow(row).Status || 'Active') === 'Active'
-}
-
-// A quotation is editable while nobody has acted on it and it was not declined.
-export function isEditable (row) {
-  return isReceived(row) && isActiveRow(row)
-}
-
-export function canReject (row) {
-  return isReceived(row) && isActiveRow(row)
-}
-
-// Only a live, non-declined quotation can be turned into a purchase order.
-export function isPoEligible (row) {
-  return isActiveRow(row) && !isRejected(row) && !isDeclined(row)
-}
-
-export function allowsPartialPo (row) {
-  const raw = text(asRow(row).AllowPartialPO).toUpperCase()
-  if (!raw) return true
-  return ['TRUE', 'YES', '1'].includes(raw)
-}
-
-export function isOwnedBy (row, userId) {
-  const me = text(userId)
-  if (!me) return false
-  return text(row?.CreatedBy) === me
-}
-
-export function countsForUser (row) {
-  return !!row && isActiveRow(row)
-}
-
-export function stampOf (row, prefix) {
-  const key = text(prefix)
-  if (!key) return { at: '', by: '', comment: '' }
-  return {
-    at: text(row?.[`${key}At`]),
-    by: text(row?.[`${key}By`]),
-    comment: text(row?.[`${key}Comment`])
-  }
-}
-
-export function settledAt (row) {
-  const stamp = stampOf(row, PROGRESS_STAMP_PREFIX[progressOf(row)])
-  return stamp.at || text(row?.ResponseDate) || text(row?.ResponseRecordedAt) || row?.CreatedAt || ''
-}
-
-export function daysSince (stampValue) {
-  return -daysFromToday(stampValue)
-}
-
-// Days left on the quotation's own validity. Negative once expired.
-export function daysToExpiry (row) {
-  return daysFromToday(text(row?.ValidUntilDate))
-}
-
-export function isExpired (row) {
+export const isNearlyExpiring = (row, withinDays = 7) => {
   const days = daysToExpiry(row)
-  return Number.isFinite(days) && days < 0 && !isTerminal(row)
+  return days >= 0 && days <= withinDays
 }
 
-export function workflowStamps (record) {
-  const row = asRow(record)
-  const events = WORKFLOW_STAMPS
-    .map((stamp) => {
-      const at = text(row[`${stamp.prefix}At`])
-      const parsed = at ? new Date(at) : null
-      return {
-        state: stamp.state,
-        title: stamp.title,
-        by: text(row[`${stamp.prefix}By`]),
-        at,
-        comment: text(row[`${stamp.prefix}Comment`]),
-        icon: responseIcon(stamp.state),
-        color: responseColor(stamp.state),
-        label: responseLabel(stamp.state),
-        timestamp: parsed && !Number.isNaN(parsed.getTime()) ? parsed : null
-      }
-    })
-    .filter((event) => event.by || event.at)
-
-  const recordedAt = text(row.ResponseRecordedAt)
-  if (recordedAt) {
-    const parsed = new Date(Number(recordedAt) || recordedAt)
-    events.unshift({
-      state: RECEIVED,
-      title: 'Response Recorded',
-      by: text(row.ResponseRecordedBy),
-      at: recordedAt,
-      comment: '',
-      icon: responseIcon(RECEIVED),
-      color: responseColor(RECEIVED),
-      label: responseLabel(RECEIVED),
-      timestamp: Number.isNaN(parsed.getTime()) ? null : parsed
-    })
+export const workflowStamps = row => sortByDate(WORKFLOW_STAMPS.map(({ state, prefix, title }) => {
+  const stamp = stampOf(row, prefix)
+  return {
+    ...stamp, state, title, label: title, color: progressColor(state), icon: progressIcon(state), timestamp: parseAnyDate(stamp.at)
   }
-
-  return events.sort((a, b) => (a.timestamp?.getTime() ?? Infinity) - (b.timestamp?.getTime() ?? Infinity))
-}
-
-export const AGE_BANDS = [
-  { label: '0–2 days', caption: 'On track', color: 'positive', max: 2 },
-  { label: '3–5 days', caption: 'Watch', color: 'info', max: 5 },
-  { label: '6–10 days', caption: 'Chase', color: 'warning', max: 10 },
-  { label: '10+ days', caption: 'Stale', color: 'negative', max: Infinity }
-]
-
-export function ageBandOf (days) {
-  if (days === null || days === undefined || Number.isNaN(days)) return null
-  return AGE_BANDS.find((band) => days <= band.max) || null
-}
-
-export function ageColor (days) {
-  return ageBandOf(days)?.color || FALLBACK_META.color
-}
+}).filter(event => event.at || event.by || event.comment), 'timestamp')
 
 export function useSupplierQuotationProgress () {
   return {
-    RECEIVED,
-    ACCEPTED,
-    REJECTED,
-    QUOTED,
-    PARTIAL,
-    DECLINED,
-    RESPONSE_TYPES,
-    WORKFLOW_STATES,
-    TERMINAL_STATES,
-    IN_FLIGHT_STATES,
-    WORKFLOW_STAMPS,
-    PROGRESS_META,
-    RESPONSE_META,
-    PROGRESS_COLORS,
-    PROGRESS_ICONS,
-    PROGRESS_LABELS,
-    PROGRESS_STAMP_PREFIX,
-    EXTRA_CHARGE_KEYS,
-    EXTRA_CHARGE_LABELS,
-    AGE_BANDS,
-    progressOf,
-    responseTypeOf,
-    progressColor,
-    progressIcon,
-    progressLabel,
-    responseColor,
-    responseIcon,
-    responseLabel,
-    chargeLabel,
-    isReceived,
-    isAccepted,
-    isRejected,
-    isTerminal,
-    isDeclined,
-    isPartial,
-    isFullyQuoted,
-    isActiveRow,
-    isEditable,
-    canReject,
-    isPoEligible,
-    allowsPartialPo,
-    isOwnedBy,
-    countsForUser,
-    stampOf,
-    settledAt,
-    daysSince,
-    daysToExpiry,
-    isExpired,
-    workflowStamps,
-    ageBandOf,
-    ageColor,
-    sortByDate
+    WORKFLOW_STATES, TERMINAL_STATES, IN_FLIGHT_STATES, PROGRESS_META, WORKFLOW_STAMPS, PROGRESS_STAMP_PREFIX,
+    HEADER_FULFILLMENT_OPTIONS, ITEM_FULFILLMENT_OPTIONS, EXTRA_CHARGE_KEYS, QUOTATION_ACTIONS,
+    progressOf, progressColor, progressIcon, progressLabel, chargeLabel, isReceived, isVerified, isRejected, isTerminal,
+    isFullyFulfilledQuote, isItemAvoided,
+    isActiveRow, isEditable, isPoEligible, canReject, canQuotationAction, quotationActionsOf,
+    stampOf, settledAt, daysSince, daysToExpiry, isExpired, isNearlyExpiring, workflowStamps, sortByDate
   }
 }
