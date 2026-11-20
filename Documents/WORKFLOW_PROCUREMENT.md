@@ -168,7 +168,7 @@ changes alone do not change live sheets or saved access rules.
 | `PurchaseRequisitions` | Internal purchase requests | `Progress` (`Open`, `Partially Quoted`, `Fully Quoted`, `Closed`, `Cancelled`) |
 | `RFQs` | Request for Quotation and item lines sent to suppliers | `Progress` (`DRAFT`, `ASSIGNED`, `SENT`, `CLOSED`, `CANCELLED`) |
 | `RFQItems` | Requested SKU and quantity lines for an RFQ | `RFQCode`, `SKU`, `Quantity`, `Allocations` |
-| `SupplierQuotations` | Captured supplier pricing responses | `Progress` (`Received`, `Accepted`, `Rejected`) |
+| `SupplierQuotations` | Captured supplier pricing responses | `Progress` (`RECEIVED`, `VERIFIED`, `SELECTED`, `PO_GENERATED`, `CLOSED`, `REJECTED`, `CANCELLED`) |
 | `PurchaseOrders` | Official purchase order contracts issued to suppliers | `Progress` (`DRAFT`, `PO_ISSUED`, `GOODS_RECEIVING`, `GRN_GENERATED`, `COMPLETED`, `CANCELLED`) |
 | `PurchaseOrderItems` | Line items under a Purchase Order | `ItemCode`, `OrderedQty`, `UnitPrice` |
 | `POReceivings` | Editable inspection layer before GRN finalization | `Progress` (`DRAFT`, `CONFIRMED`, `GRN_GENERATED`, `CANCELLED`) |
@@ -224,7 +224,92 @@ The `RFQSuppliers` View shows `PageHeader`, `SupplierTimeline`, and `Requirement
 
 1. **Requisition**: Purchasing need is identified based on inventory stock-out risk. Requisitions use [AqlInlineSkuPicker.vue](file:///f:/AQL/FRONTENT/src/components/shared/AqlInlineSkuPicker.vue) for SKU selection.
 2. **RFQ Dispatch**: RFQ items are sent to selected suppliers outside AQL. Users record which suppliers were sent the RFQ.
-3. **Quotation Capture**: Received quotes are entered into `SupplierQuotations`. Supplier answer shapes and score comparison are still pending.
+3. **Quotation Capture**: Enter the supplier quote and its raw requirement answers. See [the quote sheets](SHEET_PROCUREMENT_STRUCTURE.md#supplier-quotation-response-capture).
+
+#### Supplier quotations
+
+A supplier may send more than one quote for the same RFQ. An active supplier row can be `ASSIGNED`, `SENT`, or `RESPONDED` when a quote is entered. The first saved quote moves the supplier to `RESPONDED` and records who saved it and when. For a reply before sending was logged, the send comment says it was inferred and the unknown `SentDate` stays blank. The RFQ can move from `ASSIGNED` to `SENT`. If a supplier declines to quote, set the `RFQSuppliers` row to `CANCELLED` and save the reason in `ProgressCancelledComment`.
+
+Quotes start in `RECEIVED`. Only active quotes at that step can be edited. On Add, choose an assigned or sent RFQ and an active supplier. On Edit, the saved RFQ and supplier stay fixed. Set the quote date and either Validity Days or Valid Until Date. The app saves Valid Until Date. Enter the quoted items, charges, and raw answers for requirements with a weight above zero. Review the quote before submitting.
+
+- **Partial Quoting** starts at No. Set it to Yes if the supplier allows the buyer to choose only some quoted items.
+- **MOQ** is the minimum order quantity for a line. The form starts it at the quoted quantity and
+  keeps the two in step until you set a different MOQ. MOQ must be a number of zero or more.
+  If the quoted quantity is above zero, MOQ cannot be more than that quantity. The form shows
+  the error under MOQ as you type. Fix it before you move on or submit.
+- **Avoided** starts blank. In **Final Review**, you can leave out items from a selected quote
+  when **Partial Quoting** is **Yes**. When you submit, items left out get `Avoided = 'Yes'`.
+  Items you include keep a blank value. The quote view shows an **Avoided** badge on items left out.
+
+The quote path runs from `RECEIVED` to `VERIFIED` to `SELECTED`. Future `PurchaseOrders` work
+will use items with blank `Avoided` and set the quote to `PO_GENERATED` after a PO is made.
+
+| Action | From | To | Input |
+|---|---|---|---|
+| Verify | `RECEIVED` | `VERIFIED` | Optional comment |
+| Reject | `RECEIVED` or `VERIFIED` | `REJECTED` | Required comment |
+| Cancel | `RECEIVED` | `CANCELLED` | Required comment |
+| Select | `VERIFIED` | `SELECTED` | Confirm |
+| Deselect | `SELECTED` | `VERIFIED` | Confirm |
+| Close | `RECEIVED`, `VERIFIED`, or `SELECTED` | `CLOSED` | Optional comment |
+
+The schema has fields for the actor, time, and comment for Verified, Selected, Rejected, Cancelled, and Closed.
+
+#### Supplier Quotations Index
+
+The overview shows **Pending Received**, **Pending Supplier Replies**, **Unquoted Items Yet**, and **Short-Quantity Items**. The expiry panel shows nearly expiring quotes, expired quotes without a decision, and expired quotes without a PO.
+
+The list has 11 tabs in this order: Received, Verified, Selected, PO Generated, Expiring in 7 Days, Expired Without Decision, Done, All Fulfilled Quotes, Running Items, Unquoted Items, and Short Quantity Items. The first eight show quotes. Open a quote to see its items, totals, requirement answers, and workflow. The last three show item counts and quantities in rows that stay on the list when clicked. See [the list settings](UI_LIST_VIEWS_ITEMS.md#supplier-quotations-seed-settings).
+
+#### Supplier Quotation Evaluation
+
+Open **Supplier Quotation Evaluation** under **Purchase**, or go to
+`/operation/supplier-quotations/evaluate`. You need read access. The page evaluates active
+`VERIFIED` and `SELECTED` quotes for the chosen RFQ. Active `RECEIVED` quotes count as waiting
+for verification and stay out of the evaluation.
+
+1. **RFQ & Item Readiness.** Pick an RFQ. Active Quotations shows Pending, Verified, and Selected
+   counts on one line, including zero counts. For each active RFQ line, check whether it has quotes,
+   how many quotes it has, whether a quote meets the requested quantity, and whether a quote
+   has quality marked `SAME` or `HIGH`.
+   Best Price shows the lowest valid, non-negative unit rate in the company base currency across
+   active verified and selected quotes for the item, even if the quote falls short on quantity
+   or fails a fulfillment check. It shows `No rate` when there is no valid rate in the base currency.
+   It shows the supplier name. When suppliers tie, it shows the first name and the number of other
+   suppliers that tied, such as `Alpha, +2`.
+   RFQ Suppliers lists supplier names and their RFQ reply status, including cancelled suppliers
+   and any cancellation comment. For suppliers marked Responded, it also shows each linked quote's status.
+2. **Quotation Evaluation & Selection.** Check exchange rates, weights, points, and answers by
+   requirement. The ranked list starts with all active verified and selected quotes, including
+   partial quotes. Each row shows the selection box and supplier name on the left and the score
+   out of 100 on the right. The next line shows the Items, Qty, Delivery, and Quality flags.
+   The last line shows Partial Quoting or Whole Quote and the quote status on the left, with the
+   total in the company base currency on the right. Use the fulfillment checks to narrow the list.
+   Pick the quotes to carry forward.
+3. **Item Comparison.** Use the quote checkboxes to choose which quotes to keep. For quotes with
+   `PartialQuoting` set to `Yes`, choose which items to include. Keep at least one item in each
+   selected partial quote. Whole-quote selection includes every active quoted item and keeps
+   `Avoided` blank. The remaining items list updates as you make choices. Pick an RFQ item to
+   compare quoted quantity, MOQ, and the unit rate in the company base currency. A foreign quote
+   also shows its original unit rate. Mark any unselected `VERIFIED` quotes you want to reject
+   and enter a comment for each one. Unchecked quotes stay `VERIFIED`. Next requires an included
+   item in each selected partial quote and a comment for every quote marked for rejection.
+4. **Final Review.** Read the selected quotes and their included or avoided items. Review remaining
+   RFQ items, quotes marked for rejection and their comments, quotes staying `VERIFIED`, and
+   quotes returning to `VERIFIED`. Use Back to change a choice. Submit saves the quote and item
+   changes together. A saved `SELECTED` quote you deselected goes back to `VERIFIED` and keeps
+   its `ProgressVerifiedAt`, `ProgressVerifiedBy`, and `ProgressVerifiedComment` values.
+   You can submit when there is a quote or item change to save.
+
+Fixed answers earn the points set for their option. Scaled answers earn up to ten points. Only
+quotes that meet both item and quantity needs set the best value and the range. When lower is
+better, the usual score is ten times the best value divided by the quoted value. When higher is
+better, the usual score is ten times the quoted value divided by the best value. If the lowest
+value is negative or the best is zero, the app uses the range when there is one. Missing answers
+earn zero. The final score is ten times the weighted average of the points.
+
+Exchange rates start from `Currencies.ConversionFactor`. Rate, weight, and point changes are
+kept in the browser for each RFQ. The sheet keeps the original quote amount and currency.
 
 ### 3.3 Purchase Order Module (`PurchaseOrders`)
 1. **PO Generation**: A Purchase Order is generated from the winning quotation (`Progress = DRAFT`).
