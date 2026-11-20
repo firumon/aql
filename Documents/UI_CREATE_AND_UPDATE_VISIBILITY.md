@@ -69,13 +69,16 @@ Every resource entry synced from the `APP.Resources` sheet carries a `defaultVal
 2. `defaultValues` prop (Object or Function — §5 above) — overrides any backend key it also defines.
 3. The hardcoded `Status: statusDefault` fallback (`'Active'`) — applied **only** if `Status` is still unset after steps 1–2.
 
+The `DefaultValues` cell for `SupplierQuotations` includes these keys.
+
 ```json
-// APP.Resources row for "SupplierQuotations" — DefaultValues column
-{"ResponseType": "QUOTED", "Currency": "AED"}
+{"Status": "Active", "Progress": "RECEIVED", "Currency": "AED"}
 ```
+
+A page can set a different default currency.
+
 ```javascript
-// A page-level defaultValues prop can still override a backend-seeded key:
-defaultValues: { ResponseType: 'PARTIAL' }   // wins over the backend "QUOTED"
+defaultValues: { Currency: 'USD' }
 ```
 
 `FormChild` resolves the same metadata for a **child** resource from `props.childResource.defaultValues` (the child resource config entry already carries this field from the same login `resources` payload) — see §5.2.

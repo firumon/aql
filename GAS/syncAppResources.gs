@@ -939,50 +939,109 @@ function initAppResourcesCodeConfig() {
         CodeSequenceLength: 5,
         LastDataUpdatedAt: 0,
         Audit: 'TRUE',
-        RequiredHeaders: 'RFQCode,SupplierCode',
+        RequiredHeaders: 'ProcurementCode,RFQCode,RFQSupplierCode,SupplierCode,Date,Username,Currency',
         UniqueHeaders: '',
         UniqueCompositeHeaders: '',
-        DefaultValues: '{"Status":"Active","Progress":"RECEIVED","TotalAmount":0,"Currency":"AED","ExtraChargesBreakup":"{\\"tax\\":0,\\"freight\\":0,\\"commission\\":0,\\"handling\\":0,\\"other\\":0}","AllowPartialPO":"TRUE"}',
+        DefaultValues: JSON.stringify({
+          Status: 'Active', Progress: 'RECEIVED', PartialQuoting: 'No', SubtotalAmount: 0, DiscountAmount: 0, TaxAmount: 0,
+          RecoverableTaxAmount: 0, ExtraCharges: 0, TotalAmount: 0, Currency: 'AED',
+          ExtraChargesBreakup: '{"freight":0,"commission":0,"handling":0,"other":0}'
+        }),
         AccessRegionSource: '{"subject":[{"column":"RFQCode","resource":"RFQs","empty":"next","fail":"user"},{"user":true}]}',
         OwnerUserField: 'CreatedBy',
         AdditionalActions: JSON.stringify([
-            {"action":"Reject","label":"Reject","icon":"block","color":"negative","kind":"mutate","confirm":false,"column":"Progress","columnValue":"REJECTED","columnValueOptions":[],"fields":[{"name":"Comment","label":"Rejection Comment","type":"textarea","required":true}],"visibleWhen":{"column":"Progress","op":"eq","value":"RECEIVED"}}
+          {
+            action: 'Verify', label: 'Verify', icon: 'check_circle', color: 'positive', subtitle: '{$supplier.Name} • {Code}',
+            kind: 'mutate', confirm: false, column: 'Progress', columnValue: 'VERIFIED', columnValueOptions: [],
+            fields: [{ name: 'Comment', label: 'Comment', type: 'textarea', required: false }],
+            visibleWhen: { column: 'Progress', op: 'eq', value: 'RECEIVED' }
+          },
+          {
+            action: 'Reject', label: 'Reject', icon: 'block', color: 'negative', subtitle: '{$supplier.Name} • {Code}',
+            kind: 'mutate', confirm: false, column: 'Progress', columnValue: 'REJECTED', columnValueOptions: [],
+            fields: [{ name: 'Comment', label: 'Comment', type: 'textarea', required: true }],
+            visibleWhen: { column: 'Progress', op: 'in', value: ['RECEIVED', 'VERIFIED'] }
+          },
+          {
+            action: 'Cancel', label: 'Cancel', icon: 'cancel', color: 'negative', subtitle: '{$supplier.Name} • {Code}',
+            kind: 'mutate', confirm: false, column: 'Progress', columnValue: 'CANCELLED', columnValueOptions: [],
+            fields: [{ name: 'Comment', label: 'Comment', type: 'textarea', required: true }],
+            visibleWhen: { column: 'Progress', op: 'eq', value: 'RECEIVED' }
+          },
+          {
+            action: 'Select', label: 'Select', icon: 'how_to_reg', color: 'primary', subtitle: '{$supplier.Name} • {Code}',
+            kind: 'mutate', confirm: true, column: 'Progress', columnValue: 'SELECTED', columnValueOptions: [],
+            fields: [],
+            visibleWhen: { column: 'Progress', op: 'eq', value: 'VERIFIED' }
+          },
+          {
+            action: 'Deselect', label: 'Deselect', icon: 'remove_done', color: 'warning', subtitle: '{$supplier.Name} • {Code}',
+            kind: 'mutate', confirm: true, column: 'Progress', columnValue: 'VERIFIED', columnValueOptions: [],
+            fields: [],
+            visibleWhen: { column: 'Progress', op: 'eq', value: 'SELECTED' }
+          },
+          {
+            action: 'Close', label: 'Close', icon: 'lock', color: 'grey-7', subtitle: '{$supplier.Name} • {Code}',
+            kind: 'mutate', confirm: false, column: 'Progress', columnValue: 'CLOSED', columnValueOptions: [],
+            fields: [{ name: 'Comment', label: 'Comment', type: 'textarea', required: false }],
+            visibleWhen: { column: 'Progress', op: 'in', value: ['RECEIVED', 'VERIFIED', 'SELECTED'] }
+          }
         ]),
         Menu: JSON.stringify([
-            {"group":["Purchase"],"order":5,"label":"Supplier Quotations","icon":"request_quote","route":"/operation/supplier-quotations","pageTitle":"Supplier Quotations","pageDescription":"Record and manage supplier quotation responses","show":true}
+          {
+            group: ['Purchase'], order: 5, label: 'Supplier Quotations', icon: 'request_quote',
+            route: '/operation/supplier-quotations', pageTitle: 'Supplier Quotations',
+            pageDescription: 'Record and manage supplier quotation responses', show: true
+          },
+          {
+            group: ['Purchase'], order: 5.5, label: 'Supplier Quotation Evaluation', icon: 'compare_arrows',
+            route: '/operation/supplier-quotations/evaluate', pageTitle: 'Supplier Quotation Evaluation',
+            pageDescription: 'Compare and select supplier quotations against RFQ requirements',
+            show: true, menuAccess: { require: 'canRead' }
+          }
         ]),
         UIFields: JSON.stringify([
-            { header: 'ProcurementCode', label: 'Procurement Code', type: 'text' },
-            { header: 'RFQCode', label: 'RFQ Code', type: 'text' },
-            { header: 'SupplierCode', label: 'Supplier Code', type: 'text' },
-            { header: 'ResponseType', label: 'Response Type', type: 'select' },
-            { header: 'ResponseDate', label: 'Response Date', type: 'date' },
-            { header: 'DeclineReason', label: 'Decline Reason', type: 'textarea' },
-            { header: 'AllowPartialPO', label: 'Allow Partial PO', type: 'text' },
-            { header: 'SupplierQuotationReference', label: 'Supplier Quotation Reference', type: 'text' },
-            { header: 'LeadTimeDays', label: 'Lead Time Days', type: 'number' },
-            { header: 'LeadTimeType', label: 'Lead Time Type', type: 'select' },
-            { header: 'DeliveryMode', label: 'Delivery Mode', type: 'select' },
-            { header: 'AllowPartialDelivery', label: 'Allow Partial Delivery', type: 'text' },
-            { header: 'AllowSplitShipment', label: 'Allow Split Shipment', type: 'text' },
-            { header: 'ShippingTerm', label: 'Shipping Term', type: 'select' },
-            { header: 'PaymentTerm', label: 'Payment Term', type: 'select' },
-            { header: 'PaymentTermDetail', label: 'Payment Term Detail', type: 'textarea' },
-            { header: 'QuotationValidityDays', label: 'Quotation Validity Days', type: 'number' },
-            { header: 'ValidUntilDate', label: 'Valid Until Date', type: 'date' },
-            { header: 'Currency', label: 'Currency', type: 'select' },
-            { header: 'TotalAmount', label: 'Total Amount', type: 'currency' },
-            { header: 'ExtraChargesBreakup', label: 'Extra Charges Breakup', type: 'textarea' },
-            { header: 'Remarks', label: 'Remarks', type: 'textarea' },
-            { header: 'CriteriaResponses', label: 'Criteria Responses', type: 'textarea' },
-            { header: 'Progress', label: 'Progress', type: 'status' },
-            { header: 'ProgressRejectedComment', label: 'Rejected Comment', type: 'textarea' },
-            { header: 'ProgressRejectedAt', label: 'Rejected At', type: 'datetime' },
-            { header: 'ProgressRejectedBy', label: 'Rejected By', type: 'text' },
-            { header: 'ResponseRecordedAt', label: 'Response Recorded At', type: 'datetime' },
-            { header: 'ResponseRecordedBy', label: 'Response Recorded By', type: 'text' },
-            { header: 'Status', label: 'Status', type: 'status' },
-            { header: 'AccessRegion', label: 'Access Region', type: 'text' }
+          { header: 'ProcurementCode', label: 'Procurement Code', type: 'text' },
+          { header: 'RFQCode', label: 'RFQ Code', type: 'text' },
+          { header: 'RFQSupplierCode', label: 'RFQ Supplier Code', type: 'text' },
+          { header: 'SupplierCode', label: 'Supplier Code', type: 'text' },
+          { header: 'Date', label: 'Date', type: 'date' },
+          { header: 'ValidUntilDate', label: 'Valid Until Date', type: 'date' },
+          { header: 'SupplierQuotationReference', label: 'Supplier Quotation Reference', type: 'text' },
+          { header: 'Username', label: 'Username', type: 'text' },
+          { header: 'Remarks', label: 'Remarks', type: 'textarea' },
+          { header: 'PartialQuoting', label: 'Partial Quoting', type: 'select' },
+          { header: 'ItemFulfillment', label: 'Item Fulfillment', type: 'select' },
+          { header: 'QuantityFulfillment', label: 'Quantity Fulfillment', type: 'select' },
+          { header: 'DeliveryFulfillment', label: 'Delivery Fulfillment', type: 'select' },
+          { header: 'QualityFulfillment', label: 'Quality Fulfillment', type: 'select' },
+          { header: 'Currency', label: 'Currency', type: 'select' },
+          { header: 'SubtotalAmount', label: 'Subtotal Amount', type: 'currency' },
+          { header: 'DiscountAmount', label: 'Discount Amount', type: 'currency' },
+          { header: 'TaxAmount', label: 'Tax Amount', type: 'currency' },
+          { header: 'RecoverableTaxAmount', label: 'Recoverable Tax Amount', type: 'currency' },
+          { header: 'ExtraCharges', label: 'Extra Charges', type: 'currency' },
+          { header: 'ExtraChargesBreakup', label: 'Extra Charges Breakup', type: 'textarea' },
+          { header: 'TotalAmount', label: 'Total Amount', type: 'currency' },
+          { header: 'RequirementFulfillment', label: 'Requirement Fulfillment', type: 'textarea' },
+          { header: 'Progress', label: 'Progress', type: 'status' },
+          { header: 'ProgressVerifiedAt', label: 'Verified At', type: 'datetime' },
+          { header: 'ProgressVerifiedBy', label: 'Verified By', type: 'text' },
+          { header: 'ProgressVerifiedComment', label: 'Verified Comment', type: 'textarea' },
+          { header: 'ProgressSelectedAt', label: 'Selected At', type: 'datetime' },
+          { header: 'ProgressSelectedBy', label: 'Selected By', type: 'text' },
+          { header: 'ProgressSelectedComment', label: 'Selected Comment', type: 'textarea' },
+          { header: 'ProgressRejectedAt', label: 'Rejected At', type: 'datetime' },
+          { header: 'ProgressRejectedBy', label: 'Rejected By', type: 'text' },
+          { header: 'ProgressRejectedComment', label: 'Rejected Comment', type: 'textarea' },
+          { header: 'ProgressCancelledAt', label: 'Cancelled At', type: 'datetime' },
+          { header: 'ProgressCancelledBy', label: 'Cancelled By', type: 'text' },
+          { header: 'ProgressCancelledComment', label: 'Cancelled Comment', type: 'textarea' },
+          { header: 'ProgressClosedAt', label: 'Closed At', type: 'datetime' },
+          { header: 'ProgressClosedBy', label: 'Closed By', type: 'text' },
+          { header: 'ProgressClosedComment', label: 'Closed Comment', type: 'textarea' },
+          { header: 'Status', label: 'Status', type: 'status' },
+          { header: 'AccessRegion', label: 'Access Region', type: 'text' }
         ]),
         IncludeInAuthorizationPayload: 'TRUE',
         Functional: 'FALSE',
@@ -991,24 +1050,59 @@ function initAppResourcesCodeConfig() {
         Reports: '',
         CustomUIName: '',
         ListViews: JSON.stringify([
-            {"name":"Recent","icon":"history","item":{"layout":"caption,label,caption","labels":["{Code}"],"metaLabel":"{Progress}","captions":["{ResponseDate} | {ResponseRecordedBy}","RFQ: {RFQCode}"],"metaCaption":"{SupplierCode}","metaColor":{"column":"Progress","default":"grey-6","map":{"RECEIVED":"teal","ACCEPTED":"positive","REJECTED":"negative"}}}},
-            {"name":"Received","label":"Awaiting Decision","icon":"mark_email_read","color":"warning","permission":"any,reject,create","item":{"layout":"caption,label,caption","labels":["{Code}"],"captions":["{ResponseDate} | {ResponseRecordedBy}","RFQ: {RFQCode}"],"metaChip":"{SupplierCode}","chipColor":"teal"}},
-            {"name":"Accepted","icon":"verified","color":"positive","item":{"layout":"caption,label,caption","labels":["{Code}"],"captions":["{ResponseDate} | {ResponseRecordedBy}","RFQ: {RFQCode}"],"metaChip":"{SupplierCode}","chipColor":"positive"}},
-            {"name":"Rejected","icon":"block","color":"negative","item":{"layout":"caption,label,caption","labels":["{Code}"],"captions":["{ResponseDate} | {ResponseRecordedBy}","RFQ: {RFQCode}"],"metaChip":"{SupplierCode}","chipColor":"negative"}}
+          { name: 'Received', default: true, icon: 'mark_email_read', color: 'warning', permission: 'any,verify,reject,cancel,create', actions: false, item: { layout: 'caption,label,caption', labels: ['{$supplier.Name}'], captions: ['{RFQCode} | {displayQuotationDate}', '{displayFulfillmentSummary}'], metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}', metaColor: 'warning', highlight: 'warning' } },
+          { name: 'Verified', icon: 'verified', color: 'positive', actions: false, item: { layout: 'caption,label,caption', labels: ['{$supplier.Name}'], captions: ['{RFQCode} | {displayQuotationDate}', '{displayFulfillmentSummary}'], metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}', metaColor: 'positive', highlight: 'positive' } },
+          { name: 'Selected', icon: 'how_to_reg', color: 'primary', actions: false, item: { layout: 'caption,label,caption', labels: ['{$supplier.Name}'], captions: ['{RFQCode} | {displayQuotationDate}', '{displayFulfillmentSummary}'], metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}', metaColor: 'primary', highlight: 'primary' } },
+          { name: 'POGenerated', label: 'PO Generated', icon: 'receipt_long', color: 'teal', actions: false, item: { layout: 'caption,label,caption', labels: ['{$supplier.Name}'], captions: ['{RFQCode} | {displayQuotationDate}', '{displayFulfillmentSummary}'], metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}', metaColor: 'teal', highlight: 'teal' } },
+          { name: 'ExpiringSoon', label: 'Expiring in 7 Days', color: 'warning', actions: false, item: { layout: 'caption,label,caption', labels: ['{$supplier.Name}'], captions: ['{RFQCode} | {displayQuotationDate}', '{displayProgressLabel}'], metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}' } },
+          { name: 'ExpiredWithoutDecision', label: 'Expired Without Decision', color: 'negative', actions: false, item: { layout: 'caption,label', labels: ['{$supplier.Name}'], captions: ['{RFQCode} | {displayQuotationDate}'], metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}' } },
+          {
+            name: 'Done', color: 'grey-7', actions: false,
+            item: {
+              layout: 'caption,label,caption', labels: ['{$supplier.Name}'],
+              captions: ['{RFQCode} | {displayQuotationDate}', '{displaySettledBy} | {displaySettledDate}'],
+              metaLayout: 'label,caption', metaLabel: '{displayProgressLabel}', metaCaption: '{displaySettledComment}',
+              metaColor: { column: 'Progress', default: 'grey-7', map: { REJECTED: 'negative', CANCELLED: 'negative', CLOSED: 'grey-7' } }
+            }
+          },
+          { name: 'AllFulfilledQuotes', label: 'All Fulfilled Quotes', color: 'positive', actions: false, item: { layout: 'caption,label,caption,caption', labels: ['{$supplier.Name}'], captions: ['{RFQCode} | {displayQuotationDate}', '{displayProgressLabel}', '{displayFulfillmentSummary}'], metaCaption: '{displayQuotedTotal}' } },
+          {
+            name: 'RunningItems', label: 'Running Items', target: false, props: { clickable: false }, actions: false,
+            item: {
+              layout: 'label,caption,caption', labels: ['{displayItemName}'], captions: ['{displayRequestedQty}', '{displayQuoteCount}'],
+              metaLayout: 'label,caption', metaLabel: '{displayBestPrice}', metaCaption: '{displayBestQuoter}'
+            }
+          },
+          {
+            name: 'UnquotedItems', label: 'Unquoted Items', target: false, props: { clickable: false }, actions: false,
+            item: {
+              layout: 'caption,label', captions: ['{RFQCode}'], labels: ['{displayItemName}'],
+              metaChip: '{displayRequestedQty}', chipOutline: true
+            }
+          },
+          {
+            name: 'ShortQuantityItems', label: 'Short Quantity Items', target: false, props: { clickable: false }, actions: false,
+            item: {
+              layout: 'caption,label,caption', captions: ['{RFQCode}', '{displayQuoteCount}'], labels: ['{displayItemName}'],
+              metaChip: '{displayShortQtyRatio}', chipOutline: true
+            }
+          }
         ]),
         Relations: JSON.stringify({
-            SupplierCode: CONFIG.MASTER_SHEETS.SUPPLIERS,
-            Currency: CONFIG.MASTER_SHEETS.CURRENCIES
+          ProcurementCode: CONFIG.OPERATION_SHEETS.PROCUREMENTS,
+          RFQCode: CONFIG.OPERATION_SHEETS.RFQS,
+          RFQSupplierCode: CONFIG.OPERATION_SHEETS.RFQ_SUPPLIERS,
+          SupplierCode: CONFIG.MASTER_SHEETS.SUPPLIERS,
+          Currency: CONFIG.MASTER_SHEETS.CURRENCIES
         }),
         Options: JSON.stringify({
-            ResponseType: ['QUOTED', 'PARTIAL', 'DECLINED'],
-            Progress: ['RECEIVED', 'ACCEPTED', 'REJECTED'],
-            ExtraChargeType: ['tax', 'freight', 'commission', 'handling', 'other'],
-            LeadTimeType: ['FLEXIBLE', 'STRICT', 'RANGE_10', 'RANGE_25'],
-            ShippingTerm: ['EXW', 'FOB', 'CIF', 'DDP'],
-            PaymentTerm: ['ADVANCE', 'PARTIAL', 'CAD', 'LC', 'CREDIT'],
-            DeliveryMode: ['ANY', 'FIXED'],
-            Currency: ['AED', 'INR', 'USD', 'EUR', 'GBP']
+          Progress: ['RECEIVED', 'VERIFIED', 'SELECTED', 'PO_GENERATED', 'CLOSED', 'REJECTED', 'CANCELLED'],
+          PartialQuoting: ['Yes', 'No'],
+          ItemFulfillment: ['Yes', 'No'],
+          QuantityFulfillment: ['Yes', 'No'],
+          DeliveryFulfillment: ['Yes', 'No', 'Partial'],
+          QualityFulfillment: ['Yes', 'No', 'Partial'],
+          ExtraChargeType: ['freight', 'commission', 'handling', 'other']
         })
     },
     {
@@ -1021,26 +1115,28 @@ function initAppResourcesCodeConfig() {
         CodeSequenceLength: 6,
         LastDataUpdatedAt: 0,
         Audit: 'TRUE',
-        RequiredHeaders: 'SupplierQuotationCode,SKU',
+        RequiredHeaders: 'SupplierQuotationCode,RFQItemCode,SKU,UOM',
         UniqueHeaders: '',
-        UniqueCompositeHeaders: 'SupplierQuotationCode+PurchaseRequisitionItemCode',
-        DefaultValues: '{"Status":"Active"}',
+        UniqueCompositeHeaders: 'SupplierQuotationCode+RFQItemCode',
+        DefaultValues: '{"Status":"Active","Quantity":0,"Rate":0,"MOQ":0,"Avoided":""}',
         AccessRegionSource: '',
         OwnerUserField: 'CreatedBy',
         AdditionalActions: '',
         Menu: JSON.stringify([]),
         UIFields: JSON.stringify([
-            { header: 'SupplierQuotationCode', label: 'Supplier Quotation Code', type: 'text' },
-            { header: 'PurchaseRequisitionItemCode', label: 'Purchase Requisition Item Code', type: 'text' },
-            { header: 'SKU', label: 'SKU', type: 'text' },
-            { header: 'Description', label: 'Description', type: 'textarea' },
-            { header: 'Quantity', label: 'Quantity', type: 'number' },
-            { header: 'UnitPrice', label: 'Unit Price', type: 'currency' },
-            { header: 'TotalPrice', label: 'Total Price', type: 'currency' },
-            { header: 'LeadTimeDays', label: 'Lead Time Days', type: 'number' },
-            { header: 'DeliveryDate', label: 'Delivery Date', type: 'date' },
-            { header: 'Remarks', label: 'Remarks', type: 'textarea' },
-            { header: 'Status', label: 'Status', type: 'status' }
+          { header: 'SupplierQuotationCode', label: 'Supplier Quotation Code', type: 'text' },
+          { header: 'RFQItemCode', label: 'RFQ Item Code', type: 'text' },
+          { header: 'SKU', label: 'SKU', type: 'text' },
+          { header: 'UOM', label: 'UOM', type: 'text' },
+          { header: 'Description', label: 'Description', type: 'textarea' },
+          { header: 'Quantity', label: 'Quantity', type: 'number' },
+          { header: 'Rate', label: 'Rate', type: 'currency' },
+          { header: 'MOQ', label: 'MOQ', type: 'number' },
+          { header: 'QualityFulfillment', label: 'Quality Fulfillment', type: 'select' },
+          { header: 'DeliveryFulfillment', label: 'Delivery Fulfillment', type: 'select' },
+          { header: 'Avoided', label: 'Avoided', type: 'select' },
+          { header: 'Remarks', label: 'Remarks', type: 'textarea' },
+          { header: 'Status', label: 'Status', type: 'status' }
         ]),
         IncludeInAuthorizationPayload: 'TRUE',
         Functional: 'FALSE',
@@ -1050,7 +1146,13 @@ function initAppResourcesCodeConfig() {
         CustomUIName: '',
         ListViews: '',
         Relations: JSON.stringify({
-            SKU: { resource: CONFIG.MASTER_SHEETS.SKUS, targetHeader: 'Code', labelHeader: '$product.Name' }
+          RFQItemCode: CONFIG.OPERATION_SHEETS.RFQ_ITEMS,
+          SKU: { resource: CONFIG.MASTER_SHEETS.SKUS, targetHeader: 'Code', labelHeader: '$product.Name' }
+        }),
+        Options: JSON.stringify({
+          QualityFulfillment: ['LOW', 'SAME', 'HIGH'],
+          DeliveryFulfillment: ['Yes', 'No'],
+          Avoided: ['Yes']
         })
     },
     {

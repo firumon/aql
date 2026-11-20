@@ -90,37 +90,49 @@ function setup_getOperationSchemas() {
         },
         {
             resourceName: CONFIG.OPERATION_SHEETS.SUPPLIER_QUOTATIONS,
-            headers: ['Code', 'ProcurementCode', 'RFQCode', 'SupplierCode', 'ResponseType', 'ResponseDate', 'DeclineReason',
-                'AllowPartialPO', 'SupplierQuotationReference',
-                'LeadTimeDays', 'LeadTimeType', 'DeliveryMode', 'AllowPartialDelivery', 'AllowSplitShipment',
-                'ShippingTerm', 'PaymentTerm', 'PaymentTermDetail', 'QuotationValidityDays', 'ValidUntilDate',
-                'Currency', 'TotalAmount', 'ExtraChargesBreakup', 'Remarks',
-                'CriteriaResponses', 'Progress',
-                'ProgressRejectedComment', 'ProgressRejectedAt', 'ProgressRejectedBy',
-                'ResponseRecordedAt', 'ResponseRecordedBy', 'Status', 'AccessRegion'].concat(commonAuditColumns),
+            headers: [
+              'Code', 'ProcurementCode', 'RFQCode', 'RFQSupplierCode', 'SupplierCode', 'Date', 'ValidUntilDate',
+              'SupplierQuotationReference', 'Username', 'Remarks', 'PartialQuoting', 'ItemFulfillment', 'QuantityFulfillment',
+              'DeliveryFulfillment', 'QualityFulfillment', 'Currency', 'SubtotalAmount', 'DiscountAmount', 'TaxAmount',
+              'RecoverableTaxAmount', 'ExtraCharges', 'ExtraChargesBreakup', 'TotalAmount', 'RequirementFulfillment',
+              'Progress', 'ProgressVerifiedAt', 'ProgressVerifiedBy', 'ProgressVerifiedComment',
+              'ProgressSelectedAt', 'ProgressSelectedBy', 'ProgressSelectedComment',
+              'ProgressRejectedAt', 'ProgressRejectedBy', 'ProgressRejectedComment', 'ProgressCancelledAt', 'ProgressCancelledBy',
+              'ProgressCancelledComment', 'ProgressClosedAt', 'ProgressClosedBy', 'ProgressClosedComment', 'Status',
+              'AccessRegion'
+            ].concat(commonAuditColumns),
             statusDefault: 'Active',
-            defaults: { Status: 'Active', Progress: 'RECEIVED', TotalAmount: 0, Currency: 'AED', ExtraChargesBreakup: '{"tax":0,"freight":0,"commission":0,"handling":0,"other":0}', AllowPartialPO: 'TRUE' },
+            defaults: {
+              Status: 'Active', Progress: 'RECEIVED', PartialQuoting: 'No', SubtotalAmount: 0, DiscountAmount: 0, TaxAmount: 0,
+              RecoverableTaxAmount: 0, ExtraCharges: 0, TotalAmount: 0, Currency: 'AED',
+              ExtraChargesBreakup: '{"freight":0,"commission":0,"handling":0,"other":0}'
+            },
             columnWidths: {
-                Code: 150, ProcurementCode: 150, RFQCode: 150, SupplierCode: 150, ResponseType: 130,
-                ResponseDate: 130, DeclineReason: 220, AllowPartialPO: 120, SupplierQuotationReference: 150, LeadTimeDays: 120, LeadTimeType: 130,
-                DeliveryMode: 130, AllowPartialDelivery: 150, AllowSplitShipment: 150,
-                ShippingTerm: 120, PaymentTerm: 130, PaymentTermDetail: 220,
-                QuotationValidityDays: 160, ValidUntilDate: 130, Currency: 100, TotalAmount: 130,
-                ExtraChargesBreakup: 260, Remarks: 240, CriteriaResponses: 260, Progress: 130,
-                ProgressRejectedComment: 220, ProgressRejectedAt: 160, ProgressRejectedBy: 150,
-                ResponseRecordedAt: 160, ResponseRecordedBy: 150, Status: 100, AccessRegion: 130
+              Code: 150, ProcurementCode: 150, RFQCode: 150, RFQSupplierCode: 150, SupplierCode: 150, Date: 130,
+              ValidUntilDate: 130, SupplierQuotationReference: 210, Username: 150, Remarks: 240, PartialQuoting: 140,
+              ItemFulfillment: 165, QuantityFulfillment: 165, DeliveryFulfillment: 165, QualityFulfillment: 165, Currency: 100,
+              SubtotalAmount: 145, DiscountAmount: 145, TaxAmount: 145, RecoverableTaxAmount: 190, ExtraCharges: 145,
+              ExtraChargesBreakup: 260, TotalAmount: 145, RequirementFulfillment: 280, Progress: 135,
+              ProgressVerifiedAt: 170, ProgressVerifiedBy: 165, ProgressVerifiedComment: 250,
+              ProgressSelectedAt: 170, ProgressSelectedBy: 165, ProgressSelectedComment: 250, ProgressRejectedAt: 170,
+              ProgressRejectedBy: 165, ProgressRejectedComment: 250, ProgressCancelledAt: 170, ProgressCancelledBy: 165,
+              ProgressCancelledComment: 250, ProgressClosedAt: 170, ProgressClosedBy: 165, ProgressClosedComment: 250,
+              Status: 100, AccessRegion: 130
             }
         },
         {
             resourceName: CONFIG.OPERATION_SHEETS.SUPPLIER_QUOTATION_ITEMS,
-            headers: ['Code', 'SupplierQuotationCode', 'PurchaseRequisitionItemCode', 'SKU', 'Description',
-                'Quantity', 'UnitPrice', 'TotalPrice', 'LeadTimeDays', 'DeliveryDate', 'Remarks', 'Status'].concat(commonAuditColumns),
+            headers: [
+              'Code', 'SupplierQuotationCode', 'RFQItemCode', 'SKU', 'UOM', 'Description', 'Quantity', 'Rate', 'MOQ',
+              'QualityFulfillment', 'DeliveryFulfillment', 'Avoided', 'Remarks', 'Status'
+            ].concat(commonAuditColumns),
             statusDefault: 'Active',
-            defaults: { Status: 'Active', Quantity: 0, UnitPrice: 0, TotalPrice: 0 },
+            defaults: {
+              Status: 'Active', Quantity: 0, Rate: 0, MOQ: 0, Avoided: ''
+            },
             columnWidths: {
-                Code: 150, SupplierQuotationCode: 180, PurchaseRequisitionItemCode: 220, SKU: 150,
-                Description: 240, Quantity: 100, UnitPrice: 100, TotalPrice: 120,
-                LeadTimeDays: 120, DeliveryDate: 130, Remarks: 220, Status: 100
+              Code: 150, SupplierQuotationCode: 180, RFQItemCode: 150, SKU: 150, UOM: 100, Description: 240, Quantity: 100,
+              Rate: 100, MOQ: 100, QualityFulfillment: 165, DeliveryFulfillment: 165, Avoided: 100, Remarks: 220, Status: 100
             }
         },
         {

@@ -278,7 +278,8 @@ These groups appear in the **frontend application sidebar**, not in the Google S
 - `Purchase Requisitions` -> `/operation/purchase-requisitions`
 - `Initiate Purchase Requisitions` -> `/operation/purchase-requisitions/initiate-purchase-requisitions`
 - `RFQs` -> `/operation/rfqs`
-- `Supplier Quotations` -> `/operation/quotations`
+- `Supplier Quotations` -> `/operation/supplier-quotations`
+- `Supplier Quotation Evaluation` -> `/operation/supplier-quotations/evaluate`
 - `Purchase Orders` -> `/operation/pos`
 - `Shipments` -> `/operation/shipments`
 
