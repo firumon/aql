@@ -1,4 +1,4 @@
 export default {
-  sections: ['PageHeader', 'MetricCards', 'WorkflowFunnel', 'AgeingBuckets', 'FilterInput', 'ListSwitcher'],
-  contents: ['List']
+  sections: ['PageHeader', 'MetricCards', 'WorkflowFunnel', 'AgeingBuckets'],
+  contents: []
 }
