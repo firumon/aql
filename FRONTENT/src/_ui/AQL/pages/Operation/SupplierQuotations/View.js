@@ -1,14 +1,11 @@
-// What the supplier answered, then what it costs, then the history.
 export default {
-  sections: ['PageHeader', 'QuotationHeader', 'QuotedItems', 'QuotationTotals', 'Workflow'],
+  sections: ['PageHeader', 'QuotationHeader', 'QuotationFulfillment', 'QuotedItems', 'RequirementFulfillment', 'Workflow'],
   contents: [],
-
-  PropsPageHeader: {
-    title: 'Supplier Quotation',
-    reload: false
-  },
+  PropsPageHeader: { title: 'Supplier Quotation', reload: false },
+  PropsSection: ({ gutter }) => ({ gutter }),
   PropsQuotationHeader: { title: 'Quotation Details' },
-  PropsQuotedItems: { title: 'Quoted Items' },
-  PropsQuotationTotals: { title: 'Pricing Summary' },
+  PropsQuotationFulfillment: { title: 'Fulfillment Summary' },
+  PropsQuotedItems: { title: 'Quoted Items & Totals' },
+  PropsRequirementFulfillment: { title: 'Requirement Coverage' },
   PropsWorkflow: { title: 'Workflow Timeline' }
 }

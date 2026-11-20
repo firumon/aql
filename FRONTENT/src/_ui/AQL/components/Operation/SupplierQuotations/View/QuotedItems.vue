@@ -1,37 +1,78 @@
 <template>
-  <div>
-    <SectionDividerLabel :label="finalTitle" />
+  <div :class="[attrs.class, `q-gutter-y-${attrs.gutter || ui.gutterFallback}`]">
+    <SectionDividerLabel :label="title" />
 
     <q-card flat bordered :class="ui.cardClass">
       <q-card-section v-if="pending">
-        <q-skeleton type="text" width="50%" class="q-mb-sm" />
-        <q-skeleton type="text" width="90%" />
+        <q-skeleton type="text" width="40%" class="q-mb-sm" />
+        <q-skeleton type="text" width="80%" />
       </q-card-section>
 
-      <q-card-section v-else-if="!rows.length" class="text-center q-py-lg">
-        <q-icon :name="declined ? 'do_not_disturb' : 'inventory_2'" :size="ui.emptyIconSize" :color="ui.emptyIconColor" class="q-mb-sm block q-mx-auto" />
-        <div :class="ui.emptyTitleClass">{{ declined ? 'Nothing quoted' : 'No items' }}</div>
-        <div :class="ui.emptyCaptionClass">
-          {{ declined ? 'The supplier declined, so no prices were given.' : 'This quotation carries no priced lines.' }}
-        </div>
+      <q-card-section v-else-if="!record" class="text-center q-py-lg">
+        <q-icon name="inventory_2" :size="ui.emptyIconSize" :color="ui.emptyIconColor" class="q-mb-sm block q-mx-auto" />
+        <div :class="ui.emptyTitleClass">No quotation items or totals</div>
       </q-card-section>
 
       <q-card-section v-else>
-        <div v-for="(line, index) in rows" :key="line.code" :class="ui.detailRowClass" :style="rowDelay(index)">
-          <div class="row items-start no-wrap q-mb-xs">
-            <div class="col" :class="ui.flexWrapTextClass">
-              <div class="text-body2 text-weight-medium">{{ line.primary }}</div>
-              <div v-if="line.secondary && line.secondary !== line.primary" class="text-caption text-grey-6">
-                {{ line.secondary }}
+        <AppList :items="itemRows" item-key="code" :paginate="false" separator empty-icon="inventory_2"
+          empty-text="No RFQ items available.">
+          <template #item="{ item, index }">
+            <div class="full-width" :class="[ui.detailGridClass, ui.detailRowClass]" :style="rowDelay(index)">
+              <div class="items-center" :class="[ui.detailLineClass, ui.detailRowClass]">
+                <div :class="[ui.detailKeyClass, ui.flexWrapTextClass]">
+                  <div class="text-weight-medium">{{ item.primary || item.sku }}</div>
+                  <div v-if="item.secondary && item.secondary !== item.primary" class="text-caption">{{ item.secondary }}</div>
+                  <div v-if="item.description" class="text-caption">{{ item.description }}</div>
+                </div>
+                <q-badge v-if="!item.quoted" rounded color="grey-7" label="Unquoted" />
+                <q-badge v-else-if="item.avoided" rounded color="warning" label="Avoided" />
               </div>
-              <div class="text-caption text-grey-7">
-                {{ line.quantity }} × {{ money(line.unitPrice) }}
-                <template v-if="line.leadTimeDays !== null"> • {{ line.leadTimeDays }} days</template>
+              <div :class="ui.detailLineClass">
+                <span :class="ui.detailKeyClass">Requested Qty</span>
+                <span :class="ui.detailValClass">{{ item.requestedQty }} {{ item.requestedUom }}</span>
               </div>
+              <template v-if="item.quoted">
+                <div :class="ui.detailLineClass">
+                  <span :class="ui.detailKeyClass">Quoted Qty</span>
+                  <span :class="ui.detailValClass">{{ item.quotedQty }} {{ item.quotedUom }}</span>
+                </div>
+                <div :class="ui.detailLineClass">
+                  <span :class="ui.detailKeyClass">MOQ</span>
+                  <span :class="ui.detailValClass">{{ item.moq ?? '—' }}</span>
+                </div>
+                <div :class="ui.detailLineClass">
+                  <span :class="ui.detailKeyClass">Rate</span>
+                  <span :class="ui.detailValClass">{{ money(item.rate) }}</span>
+                </div>
+                <div :class="ui.detailLineClass">
+                  <span :class="ui.detailKeyClass">Line Total</span>
+                  <span :class="ui.detailValClass">{{ money(item.lineTotal) }}</span>
+                </div>
+                <div :class="ui.detailLineClass">
+                  <span :class="ui.detailKeyClass">Quality Fulfillment</span>
+                  <span :class="ui.detailValClass">{{ item.quality || '—' }}</span>
+                </div>
+                <div :class="ui.detailLineClass">
+                  <span :class="ui.detailKeyClass">Delivery Fulfillment</span>
+                  <span :class="ui.detailValClass">{{ item.delivery || '—' }}</span>
+                </div>
+                <div v-if="item.remarks" :class="ui.detailLineClass">
+                  <span :class="ui.detailKeyClass">Remarks</span>
+                  <span :class="[ui.detailValClass, ui.flexWrapTextClass]">{{ item.remarks }}</span>
+                </div>
+              </template>
             </div>
-            <div class="col-auto text-body2 text-weight-bold">{{ money(line.totalPrice) }}</div>
+          </template>
+        </AppList>
+
+        <q-separator class="q-my-sm" />
+
+        <div :class="ui.detailGridClass">
+          <div v-for="(entry, index) in totals" :key="entry.label" class="items-center" :class="[ui.detailLineClass, ui.detailRowClass]"
+            :style="rowDelay(index)">
+            <span :class="ui.detailKeyClass">{{ entry.label }}</span>
+            <span :class="[ui.detailValClass, { 'text-weight-bold': entry.label === 'Total' }]">{{ entry.value }}</span>
           </div>
-          <q-separator v-if="index < rows.length - 1" class="q-mb-sm" />
         </div>
       </q-card-section>
     </q-card>
@@ -39,23 +80,15 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { useAttrs } from 'vue'
+import AppList from 'components/app/AppList.vue'
 import SectionDividerLabel from 'components/shared/SectionDividerLabel.vue'
 import { useQuotationView } from 'src/_ui/AQL/composables/Operation/SupplierQuotations/View/useQuotationView'
-import { useQuotationViewContext } from 'src/_ui/AQL/composables/Operation/SupplierQuotations/View/useQuotationViewContext'
 
 defineOptions({ name: 'SupplierQuotationsViewQuotedItems', inheritAttrs: false })
 
-const props = defineProps({
-  title: { type: [String, Function], default: 'Quoted Items' },
-  items: { type: Array, default: null }
-})
+const attrs = useAttrs()
+defineProps({ title: { type: String, default: 'Quoted Items & Totals' } })
 
-const { evaluate, ui } = useQuotationViewContext()
-const { lines, pending, declined, money } = useQuotationView()
-
-const finalTitle = computed(() => evaluate(props.title))
-const rows = computed(() => (props.items === null ? lines.value : props.items))
-
-const rowDelay = (index) => ({ animationDelay: `${index * ui.rowStaggerMs}ms` })
+const { ui, pending, rowDelay, record, itemRows, totals, money } = useQuotationView()
 </script>
