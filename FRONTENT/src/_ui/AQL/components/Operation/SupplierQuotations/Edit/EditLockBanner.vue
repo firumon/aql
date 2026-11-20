@@ -1,23 +1,11 @@
 <template>
-  <div v-if="locked">
-    <q-banner dense rounded class="bg-orange-2">
-      <template #avatar>
-        <q-icon name="lock" color="orange-9" />
-      </template>
-      This quotation has been accepted or rejected, so nothing typed here will save.
-    </q-banner>
-  </div>
+  <q-banner v-if="original?.Code && !canWrite" rounded class="bg-grey-2">
+    Only an active received quotation can be edited.
+  </q-banner>
 </template>
 
 <script setup>
-import { computed } from 'vue'
 import { useQuotationCaptureContext } from 'src/_ui/AQL/composables/Operation/SupplierQuotations/useQuotationCaptureContext'
-import { isEditable } from 'src/_resource/Operation/SupplierQuotations/composables/useSupplierQuotationProgress'
 
-defineOptions({ name: 'SupplierQuotationsEditLockBanner', inheritAttrs: false })
-
-
-const { existing } = useQuotationCaptureContext()
-
-const locked = computed(() => !!existing.value && !isEditable(existing.value))
+const { original, canWrite } = useQuotationCaptureContext({})
 </script>

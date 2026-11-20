@@ -1,10 +1,15 @@
-// The same cards as Add, all on one view: the RFQ and supplier are already settled.
-export default {
-  sections: ['PageHeader', 'EditLockBanner'],
-  contents: ['QuoteLines', 'QuotationTerms'],
+import { mountQuotationCapture } from 'src/_ui/AQL/composables/Operation/SupplierQuotations/useQuotationCaptureContext'
 
-  PropsPageHeader: {
-    title: 'Revise Quotation',
-    reload: false
-  }
+export default {
+  persist: false,
+  sections: ['PageHeader', 'EditLockBanner'],
+  contents: ['QuotationHeaderFields', 'QuotedItemEntries', 'QuotationFinancials', 'RequirementAnswer', 'QuotationReview'],
+  PropsPageHeader: { title: 'Edit Supplier Quotation', reload: false },
+  PropsContent: ({ gutter }) => ({ gutter }),
+  PropsQuotationHeaderFields: { step: 1 },
+  PropsQuotedItemEntries: { step: 2 },
+  PropsQuotationFinancials: { step: 2 },
+  PropsRequirementAnswer: { step: 'requirement' },
+  PropsQuotationReview: { step: 'review' },
+  ready: context => mountQuotationCapture(context, true)
 }

@@ -1,306 +1,196 @@
-import { computed, inject, onMounted } from 'vue'
+import { computed, inject, onMounted, onScopeDispose, ref, shallowReactive, watch } from 'vue'
 import { useAuth } from 'src/composables/core/useAuth'
 import { usePageRecord } from 'src/composables/resources/usePageRecord'
-import { useRouteConfig } from 'src/composables/resources/useRouteConfig'
-import { useCurrency } from 'src/composables/useCurrency'
+import { findResourceConfig } from 'src/composables/resources/useResourceConfig'
 import { useAQLConfig } from 'src/_ui/AQL/composables/useAQLConfig'
-import { useSkuResource } from 'src/_resource/Master/SKUs/composables/useSkuResource'
-import { parsePrItemCodeCsv, isSent, supplierRowsOf, SUPPLIER_CANCELLED } from 'src/_resource/Operation/RFQs/composables/useRFQProgress'
+import { useCurrencyResource } from 'src/_resource/Master/Currencies/composables/useCurrencyResource'
 import {
-  RESPONSE_TYPES,
-  DECLINED,
-  responseLabel,
-  chargeLabel,
-  EXTRA_CHARGE_KEYS
-} from 'src/_resource/Operation/SupplierQuotations/composables/useSupplierQuotationProgress'
+  buildQuotationInitNodes, buildQuotationEditInitNodes, useSupplierQuotationForm,
+  validUntilDateFromDays, validityDaysFromDate
+} from 'src/_resource/Operation/SupplierQuotations/composables/useSupplierQuotationForm'
 import {
-  normalizeNumber,
-  parseCharges,
-  blankCharges,
-  itemSubtotal,
-  extraChargesTotal
-} from 'src/_resource/Operation/SupplierQuotations/composables/useSupplierQuotationTotals'
-import {
-  resolveSourceUnitPrice,
-  toDateInputValue,
-  addDays,
-  normalizeFlag
+  RESOURCE_NAME, ITEMS_RESOURCE, buildQuotationItemRecord, readRequirementFulfillment, writeRequirementFulfillment, toDateInputValue
 } from 'src/_resource/Operation/SupplierQuotations/composables/useSupplierQuotationPayload'
+import {
+  EXTRA_CHARGE_KEYS, ITEM_FULFILLMENT_OPTIONS, isEditable, chargeLabel
+} from 'src/_resource/Operation/SupplierQuotations/composables/useSupplierQuotationProgress'
+import { isQuotedItem, parseCharges, stringifyCharges } from 'src/_resource/Operation/SupplierQuotations/composables/useSupplierQuotationTotals'
 
-const NODE = 'SupplierQuotations'
+const sessions = shallowReactive(new WeakMap())
+const EMPTY = Object.freeze([])
+const MOQ_OVERRIDES = 'QuotationMOQOverrides'
+const CAPTURE_SHEETS = ['RFQs', 'RFQItems', 'RFQSuppliers', 'Suppliers', 'Currencies', 'Procurements', 'SKUs', 'Products']
+const TOTALS = [
+  ['Subtotal', 'SubtotalAmount'], ['Discount', 'DiscountAmount'], ['Tax', 'TaxAmount'],
+  ['Extra charges', 'ExtraCharges'], ['Total', 'TotalAmount']
+]
+const FULFILLMENTS = [
+  ['Item', 'ItemFulfillment'], ['Quantity', 'QuantityFulfillment'],
+  ['Delivery', 'DeliveryFulfillment'], ['Quality', 'QualityFulfillment']
+]
 
-const text = (value) => String(value ?? '').trim()
-const asRow = (value) => (value && typeof value === 'object' ? value : {})
-const isActive = (value) => text(asRow(value).Status || 'Active') === 'Active'
-
-// Shared by Add and Edit: both provide pageState and both resolve the same item and
-// terms cards, so the relay sits at the resource tier.
-export function useQuotationCaptureContext () {
-  const pageState = inject('pageState', null)
-  const resourceConfig = inject('resourceConfig', null)
-  const ui = useAQLConfig()
+export function mountQuotationCapture ({ pageState, resourceRecord, resourceConfig, routeInfo }, editing = false) {
   const { user } = useAuth()
-  const { code: routeCode } = useRouteConfig()
-  const { defaultCurrencyCode, _C } = useCurrency()
+  const original = computed(() => editing ? resourceRecord.record.value : null)
+  const record = computed(() => pageState.getRecord(null, RESOURCE_NAME) || {})
+  const items = computed(() => pageState.getChildRows(ITEMS_RESOURCE, RESOURCE_NAME))
+  const form = useSupplierQuotationForm(record, items, original)
+  const canWrite = computed(() => editing
+    ? Boolean(original.value?.Code && isEditable(original.value) && resourceConfig.allowed('update', RESOURCE_NAME, original.value))
+    : resourceConfig.allowed('create', RESOURCE_NAME))
+  const seeded = ref(false)
+  const hydrated = ref(false)
 
-  const quotations = usePageRecord(NODE)
-  const quotationItems = usePageRecord('SupplierQuotationItems')
-  const rfqs = usePageRecord('RFQs')
-  const rfqSuppliers = usePageRecord('RFQSuppliers')
-  const suppliers = usePageRecord('Suppliers')
-  const requisitionItems = usePageRecord('PurchaseRequisitionItems')
-  const procurements = usePageRecord('Procurements')
-  const skus = usePageRecord('SKUs')
-  const products = usePageRecord('Products')
+  const seed = () => {
+    if (seeded.value || !hydrated.value || !canWrite.value) return
+    if (editing && original.value.Code !== routeInfo.value?.code) return
+    const actorName = user.value?.name || user.value?.email || ''
+    const nodes = editing ? buildQuotationEditInitNodes({ quotation: original.value, actorName }) : buildQuotationInitNodes({ actorName })
+    seeded.value = pageState.applyNodes(nodes).valid === true
+  }
 
-  const { skuLabelOf } = useSkuResource()
+  watch(() => routeInfo.value?.code, () => {
+    seeded.value = false
+    pageState.resetForResource(RESOURCE_NAME)
+    seed()
+  }, { immediate: true })
+  watch([canWrite, original, hydrated], seed, { flush: 'post' })
 
-  onMounted(() => {
-    ;[quotations, quotationItems, rfqs, rfqSuppliers, suppliers, requisitionItems, procurements, skus, products]
-      .forEach((resource) => resource.reload())
-    hydrate()
-  })
-
-  const control = (key) => pageState?.getControls(key, null, NODE)
-  const setControl = (key, value) => pageState?.setControls(key, value, NODE)
-
-  const existing = computed(() => {
-    const code = text(routeCode?.value)
-    if (!code) return null
-    return quotations.items.value.map(asRow).find((row) => text(row.Code) === code) || null
-  })
-
-  function defaultForm (seed = {}) {
-    const responseDate = text(seed.ResponseDate) || toDateInputValue()
-    const validityDays = normalizeNumber(seed.QuotationValidityDays || 7)
-    return {
-      ProcurementCode: text(seed.ProcurementCode),
-      RFQCode: text(seed.RFQCode),
-      SupplierCode: text(seed.SupplierCode),
-      ResponseType: text(seed.ResponseType) || 'QUOTED',
-      ResponseDate: responseDate,
-      DeclineReason: text(seed.DeclineReason),
-      SupplierQuotationReference: text(seed.SupplierQuotationReference),
-      LeadTimeDays: normalizeNumber(seed.LeadTimeDays),
-      LeadTimeType: text(seed.LeadTimeType) || 'FLEXIBLE',
-      DeliveryMode: text(seed.DeliveryMode) || 'ANY',
-      AllowPartialPO: seed.AllowPartialPO == null || seed.AllowPartialPO === '' ? true : normalizeFlag(seed.AllowPartialPO),
-      AllowPartialDelivery: normalizeFlag(seed.AllowPartialDelivery),
-      AllowSplitShipment: normalizeFlag(seed.AllowSplitShipment),
-      ShippingTerm: text(seed.ShippingTerm),
-      PaymentTerm: text(seed.PaymentTerm),
-      PaymentTermDetail: text(seed.PaymentTermDetail),
-      QuotationValidityDays: validityDays,
-      ValidUntilDate: text(seed.ValidUntilDate) || addDays(responseDate, validityDays),
-      Currency: text(seed.Currency) || text(defaultCurrencyCode?.value) || 'AED',
-      Remarks: text(seed.Remarks),
-      ExtraChargesBreakup: parseCharges(seed.ExtraChargesBreakup) || blankCharges()
+  const step = computed(() => pageState.meta.currentStep || 1)
+  const reviewStep = computed(() => form.activeRequirements.value.length + 3)
+  const validate = () => {
+    if (!canWrite.value) return 'This quotation cannot be changed.'
+    if (step.value !== reviewStep.value) return 'Open the review step before you submit.'
+    return form.validate(pageState)
+  }
+  const next = () => {
+    if (!canWrite.value) return 'This quotation cannot be changed.'
+    if (step.value === 1) {
+      if (!record.value.RFQCode) return 'Choose an RFQ.'
+      if (!record.value.RFQSupplierCode) return 'Choose a supplier.'
     }
+    return step.value === 2 ? form.validate(pageState) : ''
   }
 
-  // Keyed on the record so a stale answer never reaches a different quotation.
-  function hydrate () {
-    const key = text(existing.value?.Code) || 'new'
-    if (text(control('HydratedFor')) === key) return
+  sessions.set(pageState, { editing, original, record, items, form, canWrite, seeded, hydrated, step, reviewStep, validate, next })
+  onScopeDispose(() => sessions.delete(pageState))
+}
 
-    const seed = existing.value || {}
-    setControl('Form', defaultForm(seed))
-    setControl('HydratedFor', key)
-
-    if (text(seed.Code)) {
-      const saved = quotationItems.items.value
-        .map(asRow)
-        .filter((row) => text(row.SupplierQuotationCode) === text(seed.Code) && isActive(row))
-      setControl('Lines', saved.map((row) => ({
-        Code: text(row.Code),
-        PurchaseRequisitionItemCode: text(row.PurchaseRequisitionItemCode),
-        SKU: text(row.SKU),
-        Description: text(row.Description),
-        Quantity: normalizeNumber(row.Quantity),
-        UnitPrice: normalizeNumber(row.UnitPrice),
-        LeadTimeDays: row.LeadTimeDays === '' || row.LeadTimeDays == null ? '' : normalizeNumber(row.LeadTimeDays),
-        DeliveryDate: text(row.DeliveryDate),
-        Remarks: text(row.Remarks)
-      })))
-    } else {
-      setControl('Lines', [])
-    }
-  }
-
-  const form = computed(() => {
-    const value = control('Form')
-    return value && typeof value === 'object' ? value : defaultForm()
-  })
-
-  function setFormField (key, value) {
-    setControl('Form', { ...form.value, [key]: value })
-  }
-
-  function setCharge (key, value) {
-    const charges = { ...(form.value.ExtraChargesBreakup || blankCharges()), [key]: normalizeNumber(value) }
-    setFormField('ExtraChargesBreakup', charges)
-  }
-
-  const sentRfqs = computed(() => rfqs.items.value
-    .map(asRow)
-    .filter((row) => isSent(row) && isActive(row))
-    .map((row) => ({ code: text(row.Code), label: text(row.Code), caption: text(row.SubmissionDeadline), row })))
-
-  const selectedRfq = computed(() => {
-    const code = text(form.value.RFQCode)
-    if (!code) return null
-    return rfqs.items.value.map(asRow).find((row) => text(row.Code) === code) || null
-  })
-
-  const assignedSuppliers = computed(() => {
-    const rows = supplierRowsOf(selectedRfq.value, rfqSuppliers.items.value)
-      .filter((row) => text(row.Progress).toUpperCase() !== SUPPLIER_CANCELLED)
-    const index = new Map(suppliers.items.value.map(asRow).map((row) => [text(row.Code), row]))
-    return rows.map((row) => {
-      const master = index.get(text(row.SupplierCode)) || {}
-      return {
-        rowCode: text(row.Code),
-        code: text(row.SupplierCode),
-        name: text(master.Name) || text(row.SupplierCode),
-        country: text(master.Country),
-        progress: text(row.Progress).toUpperCase()
-      }
-    })
-  })
-
-  const supplierRow = computed(() => {
-    const code = text(form.value.SupplierCode)
-    if (!code) return null
-    return supplierRowsOf(selectedRfq.value, rfqSuppliers.items.value)
-      .find((row) => text(row.SupplierCode) === code) || null
-  })
-
-  const procurement = computed(() => {
-    const code = text(selectedRfq.value?.ProcurementCode) || text(form.value.ProcurementCode)
-    if (!code) return null
-    return procurements.items.value.map(asRow).find((row) => text(row.Code) === code) || null
-  })
-
-  // The requisition lines this RFQ asked about, which is what the supplier quotes against.
-  const itemContext = computed(() => {
-    const codes = parsePrItemCodeCsv(selectedRfq.value?.PurchaseRequisitionItemsCode)
-    if (!codes.length) return []
-    const wanted = new Set(codes)
-    return requisitionItems.items.value
-      .map(asRow)
-      .filter((row) => wanted.has(text(row.Code)))
-  })
-
-  const savedLines = computed(() => {
-    const value = control('Lines')
-    return Array.isArray(value) ? value : []
-  })
-
-  const lines = computed(() => {
-    const byContext = new Map(savedLines.value.map((row) => [text(row.PurchaseRequisitionItemCode), row]))
-    return itemContext.value.map((context) => {
-      const saved = byContext.get(text(context.Code)) || {}
-      const label = skuLabelOf(text(context.SKU))
-      const quantity = saved.Quantity == null ? normalizeNumber(context.Quantity) : normalizeNumber(saved.Quantity)
-      const unitPrice = saved.UnitPrice == null ? resolveSourceUnitPrice(context) : normalizeNumber(saved.UnitPrice)
-      return {
-        key: text(context.Code),
-        Code: text(saved.Code),
-        PurchaseRequisitionItemCode: text(context.Code),
-        SKU: text(context.SKU),
-        Description: text(saved.Description) || label.primary,
-        primary: label.primary,
-        secondary: label.secondary,
-        uom: text(context.UOM) || label.uom,
-        requestedQuantity: normalizeNumber(context.Quantity),
-        Quantity: quantity,
-        UnitPrice: unitPrice,
-        TotalPrice: quantity * unitPrice,
-        LeadTimeDays: saved.LeadTimeDays == null ? '' : saved.LeadTimeDays,
-        DeliveryDate: text(saved.DeliveryDate),
-        Remarks: text(saved.Remarks)
-      }
-    })
-  })
-
-  function setLineField (key, field, value) {
-    const next = lines.value.map((line) => {
-      if (line.key !== key) {
-        return {
-          Code: line.Code,
-          PurchaseRequisitionItemCode: line.PurchaseRequisitionItemCode,
-          SKU: line.SKU,
-          Description: line.Description,
-          Quantity: line.Quantity,
-          UnitPrice: line.UnitPrice,
-          LeadTimeDays: line.LeadTimeDays,
-          DeliveryDate: line.DeliveryDate,
-          Remarks: line.Remarks
-        }
-      }
-      const updated = {
-        Code: line.Code,
-        PurchaseRequisitionItemCode: line.PurchaseRequisitionItemCode,
-        SKU: line.SKU,
-        Description: line.Description,
-        Quantity: line.Quantity,
-        UnitPrice: line.UnitPrice,
-        LeadTimeDays: line.LeadTimeDays,
-        DeliveryDate: line.DeliveryDate,
-        Remarks: line.Remarks
-      }
-      updated[field] = field === 'Quantity' || field === 'UnitPrice' ? normalizeNumber(value) : value
-      return updated
-    })
-    setControl('Lines', next)
-  }
-
-  const declined = computed(() => text(form.value.ResponseType).toUpperCase() === DECLINED)
-
-  const totals = computed(() => {
-    if (declined.value) return { subtotal: 0, charges: 0, total: 0 }
-    const subtotal = itemSubtotal(lines.value)
-    const charges = extraChargesTotal(form.value.ExtraChargesBreakup)
-    return { subtotal, charges, total: subtotal + charges }
-  })
-
-  function money (amount) {
-    const value = normalizeNumber(amount)
-    const currency = text(form.value.Currency)
-    try {
-      return currency ? _C(value, true, currency, currency) : _C(value, true)
-    } catch {
-      return `${currency} ${value.toFixed(2)}`.trim()
-    }
-  }
-
-  const responseOptions = computed(() => RESPONSE_TYPES.map((value) => ({ value, label: responseLabel(value) })))
-  const chargeKeys = EXTRA_CHARGE_KEYS
-  const currentStep = computed(() => pageState?.meta?.currentStep || 1)
-
+export function quotationCaptureActions (pageState, editing = false) {
+  const check = message => message ? { valid: false, message } : undefined
   return {
-    pageState,
-    resourceConfig,
-    ui,
-    user,
-    existing,
-    form,
-    setFormField,
-    setCharge,
-    sentRfqs,
-    selectedRfq,
-    assignedSuppliers,
-    supplierRow,
-    procurement,
-    itemContext,
-    lines,
-    setLineField,
-    declined,
-    totals,
-    money,
-    responseOptions,
-    chargeKeys,
+    showFormActions: true,
+    get actions () {
+      const session = sessions.get(pageState)
+      if (!session?.canWrite.value || !session.seeded.value) return ['cancel']
+      if (session.step.value === session.reviewStep.value) return ['back', 'submit']
+      return session.step.value === 1 ? ['cancel', 'next'] : ['back', 'next']
+    },
+    next: () => check(sessions.get(pageState)?.next() || ''),
+    submit: () => check(sessions.get(pageState)?.validate() ?? 'The quotation is still loading.'),
+    submitLabel: 'Submit Quotation',
+    successRoute: editing ? 'view' : 'index',
+    cancel: (_, { nav }) => {
+      nav.goTo(editing ? 'view' : 'index')
+      return false
+    }
+  }
+}
+
+export function useQuotationCaptureContext (props) {
+  const pageState = inject('pageState')
+  const ui = useAQLConfig()
+  const currency = useCurrencyResource()
+  const { _C } = currency
+  const session = computed(() => sessions.get(pageState))
+  const record = computed(() => session.value?.record.value || {})
+  const items = computed(() => session.value?.items.value || EMPTY)
+  const editing = computed(() => session.value?.editing ?? false)
+  const original = computed(() => session.value?.original.value)
+  if (props.step === 1) {
+    const sheets = new Map([...CAPTURE_SHEETS, ITEMS_RESOURCE].map(name => [name, usePageRecord(name)]))
+    onMounted(() => {
+      watch(session, async current => {
+        if (!current) return
+        const names = current.editing ? [...CAPTURE_SHEETS, ITEMS_RESOURCE] : CAPTURE_SHEETS
+        current.hydration ??= Promise.all(names
+          .filter(name => findResourceConfig(name)?.permissions?.canRead !== false)
+          .map(name => sheets.get(name).reload()))
+        await current.hydration
+        if (session.value === current) current.hydrated.value = true
+      }, { immediate: true })
+    })
+  }
+  const step = computed(() => session.value?.step.value || 1)
+  const canWrite = computed(() => session.value?.canWrite.value === true)
+  const form = computed(() => session.value?.form)
+  const supplierName = computed(() => form.value?.supplierName.value || '—')
+  const requirements = computed(() => form.value?.activeRequirements.value || EMPTY)
+  const answers = computed(() => readRequirementFulfillment(record.value.RequirementFulfillment))
+  const requirement = computed(() => requirements.value[step.value - 3])
+  const itemIndexes = computed(() => new Map(items.value.flatMap((row, index) =>
+    isQuotedItem(row) ? [[row.RFQItemCode, index]] : [])))
+  const charges = computed(() => parseCharges(record.value.ExtraChargesBreakup))
+  const set = (column, value) => {
+    if (canWrite.value) pageState.setRecord(column, value, RESOURCE_NAME)
+  }
+  const setLine = (line, column, value) => {
+    if (!canWrite.value) return
+    const index = itemIndexes.value.get(line.Code)
+    const draft = items.value[index] || line.draft
+    const overrides = pageState.getControls(MOQ_OVERRIDES, {}, RESOURCE_NAME)
+    const wasOverridden = overrides[line.Code] === true
+    const hasDifferentMOQ = draft.MOQ != null && draft.MOQ !== '' && draft.MOQ !== draft.Quantity
+    const keepMOQ = index !== undefined && (wasOverridden || hasDifferentMOQ)
+    const patch = { [column]: value }
+    if (column === 'Quantity' && keepMOQ) patch.MOQ = draft.MOQ
+    const row = buildQuotationItemRecord(patch, { sourceItem: line, saved: draft, parentCode: original.value?.Code })
+    const overridden = column === 'MOQ' ? row.MOQ !== row.Quantity : keepMOQ
+    if (wasOverridden !== overridden) {
+      pageState.setControls(MOQ_OVERRIDES, { ...overrides, [line.Code]: overridden }, RESOURCE_NAME)
+    }
+    if (index === undefined) pageState.addChild(ITEMS_RESOURCE, row, RESOURCE_NAME)
+    else pageState.updateChild(ITEMS_RESOURCE, index, row, RESOURCE_NAME)
+  }
+  const setAnswer = (column, value) => {
+    const { column: key, type } = requirement.value
+    const answer = { ...answers.value[key], type, [column]: value }
+    set('RequirementFulfillment', writeRequirementFulfillment({ ...answers.value, [key]: answer }, requirements.value))
+  }
+  const money = (value) => _C(value, true, record.value.Currency, record.value.Currency)
+  const summary = computed(() => [
+    { label: 'RFQ', value: record.value.RFQCode },
+    { label: 'Supplier', value: supplierName.value },
+    { label: 'Date', value: record.value.Date },
+    { label: 'Valid Until Date', value: record.value.ValidUntilDate },
+    { label: 'Supplier Quotation Reference', value: record.value.SupplierQuotationReference },
+    { label: 'Partial Quoting', value: record.value.PartialQuoting || 'No' },
+    { label: 'Remarks', value: record.value.Remarks }
+  ])
+  return {
+    ui, record, editing, original, canWrite, requirement, requirements, answers, charges, money, set, setLine, setAnswer, supplierName, summary,
+    gutterClass: computed(() => 'q-gutter-y-' + (props.gutter || ui.gutterFallback)),
+    gridClass: computed(() => 'q-col-gutter-' + (props.gutter || ui.gutterFallback)),
+    visible: computed(() => canWrite.value && session.value?.seeded.value &&
+      (props.step === 'review' ? step.value === session.value?.reviewStep.value :
+        props.step === 'requirement' ? Boolean(requirement.value) : step.value === props.step)),
+    dayValue: column => record.value[column] ? toDateInputValue(record.value[column]) : '',
+    days: computed(() => validityDaysFromDate(record.value.Date, record.value.ValidUntilDate)),
+    setDays: value => {
+      if (value === '' || value == null) set('ValidUntilDate', '')
+      else if (Number.isSafeInteger(Number(value))) set('ValidUntilDate', validUntilDateFromDays(record.value.Date, value))
+    },
+    rfqs: computed(() => form.value?.activeRfqs.value || EMPTY),
+    suppliers: computed(() => form.value?.rfqSuppliers.value || EMPTY),
+    lines: computed(() => form.value?.rfqItems.value || EMPTY),
+    quoted: computed(() => items.value.filter(isQuotedItem)),
+    currencies: currency.activeCurrencies,
+    itemOptions: ITEM_FULFILLMENT_OPTIONS,
+    chargeKeys: EXTRA_CHARGE_KEYS,
     chargeLabel,
-    currentStep
+    setCharge: (key, value) => set('ExtraChargesBreakup', stringifyCharges({ ...charges.value, [key]: value })),
+    totals: computed(() => TOTALS.map(([label, key]) => ({ label, value: money(record.value[key]) }))),
+    fulfillments: computed(() => FULFILLMENTS.map(([label, key]) => ({ label, value: record.value[key] }))),
+    answerLabel: key => answers.value[key]?.option ?? answers.value[key]?.value ?? '—'
   }
 }
