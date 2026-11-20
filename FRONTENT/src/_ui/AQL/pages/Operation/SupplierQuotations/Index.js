@@ -1,12 +1,8 @@
 export default {
   sections: [
-    'PageHeader',
-    'MetricCards',
-    'LinearProgress',
-    'WorkflowFunnel',
-    'AgeingBuckets',
-    'FilterInput',
-    'ListSwitcher'
+    'PageHeader', 'QuotationOverview', 'QuotationExpiry', 'QuotationPipeline',
+    'RFQQuotationProgress', 'FilterInput', 'ListSwitcher'
   ],
-  contents: ['List']
+  contents: ['List'],
+  PropsSection: ({ gutter }) => ({ gutter })
 }
