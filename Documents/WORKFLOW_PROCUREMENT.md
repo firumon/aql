@@ -233,6 +233,8 @@ A supplier may send more than one quote for the same RFQ. An active supplier row
 Quotes start in `RECEIVED`. Only active quotes at that step can be edited. On Add, choose an assigned or sent RFQ and an active supplier. On Edit, the saved RFQ and supplier stay fixed. Set the quote date and either Validity Days or Valid Until Date. The app saves Valid Until Date. Enter the quoted items, charges, and raw answers for requirements with a weight above zero. Review the quote before submitting.
 
 - **Partial Quoting** starts at No. Set it to Yes if the supplier allows the buyer to choose only some quoted items.
+- **Recoverable Tax** is entered with Discount Amount and Tax Amount. It appears after Tax in
+  the form totals, Review, and the saved quote. The quote total uses the full Tax Amount.
 - **MOQ** is the minimum order quantity for a line. The form starts it at the quoted quantity and
   keeps the two in step until you set a different MOQ. MOQ must be a number of zero or more.
   If the quoted quantity is above zero, MOQ cannot be more than that quantity. The form shows

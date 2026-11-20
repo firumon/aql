@@ -24,7 +24,7 @@ const HEADER = [
 ]
 const TOTALS = [
   ['Subtotal', 'SubtotalAmount'], ['Discount', 'DiscountAmount'], ['Tax', 'TaxAmount'],
-  ['Extra Charges', 'ExtraCharges'], ['Total', 'TotalAmount']
+  ['Recoverable Tax', 'RecoverableTaxAmount'], ['Extra Charges', 'ExtraCharges'], ['Total', 'TotalAmount']
 ]
 const FULFILLMENTS = ['ItemFulfillment', 'QuantityFulfillment', 'DeliveryFulfillment', 'QualityFulfillment']
 const FULFILLMENT_COLORS = new Map([['Yes', 'positive'], ['Partial', 'warning'], ['No', 'negative']])

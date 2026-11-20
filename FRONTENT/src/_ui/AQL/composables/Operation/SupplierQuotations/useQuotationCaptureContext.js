@@ -22,7 +22,7 @@ const MOQ_OVERRIDES = 'QuotationMOQOverrides'
 const CAPTURE_SHEETS = ['RFQs', 'RFQItems', 'RFQSuppliers', 'Suppliers', 'Currencies', 'Procurements', 'SKUs', 'Products']
 const TOTALS = [
   ['Subtotal', 'SubtotalAmount'], ['Discount', 'DiscountAmount'], ['Tax', 'TaxAmount'],
-  ['Extra charges', 'ExtraCharges'], ['Total', 'TotalAmount']
+  ['Recoverable Tax', 'RecoverableTaxAmount'], ['Extra charges', 'ExtraCharges'], ['Total', 'TotalAmount']
 ]
 const FULFILLMENTS = [
   ['Item', 'ItemFulfillment'], ['Quantity', 'QuantityFulfillment'],
