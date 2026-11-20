@@ -155,6 +155,5 @@ Custom Group token files use the separate token loader; read the token prompt fo
   save needs explicit user authorization; a local code change does not deploy GAS.
 - For UI behavior, check the local screen at relevant widths and state changes. Check tabs and More after live labels change.
   Report any browser check still needed.
-- Verify working-tree CRLF bytes after every write, except the `.sh`/`.bash` LF exception. Keep
-  files within repo limits. Use the repo's targeted-check and frontend-build rules.
+- Keep files within repo limits. Use the repo's targeted-check and frontend-build rules.
 - Do not commit, push, deploy, or save remote config unless the user explicitly requests it.

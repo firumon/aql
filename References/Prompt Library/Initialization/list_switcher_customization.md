@@ -45,4 +45,4 @@ Follow `AGENTS.md` and any active user-named protocol first. Use the
 - Compile changed Vue files and run focused checks. Perform a mouse test for the affected layout.
   State clearly when the browser test has not been done.
 - Update the matching knowledge doc and registry entries for changed public behavior.
-  Save CRLF and verify bytes after every write. Follow the repo's targeted-check and remote-update rules.
+  Follow the repo's targeted-check and remote-update rules.

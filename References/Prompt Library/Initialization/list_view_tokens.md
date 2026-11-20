@@ -57,5 +57,5 @@ For date work, check past/future signs, day and hour bounds, date text, epoch un
 For shared comparison changes, check Filter, Order `on`, and action visibility as applicable.
 For Group tokens, check built-in conversion, resource/UI lookup priority, missing/loading/ready/error,
 and synchronous return behavior. Check the relevant picker UI and parse changed GAS scripts.
-Report any browser checks still needed. Save CRLF and verify bytes after every write.
+Report any browser checks still needed.
 Follow repo rules for builds, remote updates, and deployment.

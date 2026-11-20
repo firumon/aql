@@ -11,7 +11,6 @@ This skill enforces strict, clean formatting, code style, and file-type conventi
 
 Always adhere strictly to the `.editorconfig` specifications when reading, writing, or editing code:
 - **Indentation**: Exactly `2` spaces (never tabs).
-- **Line Endings**: Always use Windows style **CRLF** (`\r\n`).
 - **Final Newline**: Always insert a single trailing newline at the end of every file.
 - **Trailing Whitespace**: Always trim trailing spaces from the end of all lines before saving.
 - **Encoding**: UTF-8.
