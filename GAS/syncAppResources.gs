@@ -1127,6 +1127,7 @@ function initAppResourcesCodeConfig() {
           { header: 'SupplierQuotationCode', label: 'Supplier Quotation Code', type: 'text' },
           { header: 'RFQItemCode', label: 'RFQ Item Code', type: 'text' },
           { header: 'SKU', label: 'SKU', type: 'text' },
+          { header: 'SupplierItemCode', label: 'Supplier Item Code', type: 'text' },
           { header: 'UOM', label: 'UOM', type: 'text' },
           { header: 'Description', label: 'Description', type: 'textarea' },
           { header: 'Quantity', label: 'Quantity', type: 'number' },

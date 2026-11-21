@@ -15,6 +15,7 @@ import {
   EXTRA_CHARGE_KEYS, ITEM_FULFILLMENT_OPTIONS, isEditable, chargeLabel
 } from 'src/_resource/Operation/SupplierQuotations/composables/useSupplierQuotationProgress'
 import { isQuotedItem, parseCharges, stringifyCharges } from 'src/_resource/Operation/SupplierQuotations/composables/useSupplierQuotationTotals'
+import { fulfillmentMarks } from './useQuotationEvaluationContext'
 
 const sessions = shallowReactive(new WeakMap())
 const EMPTY = Object.freeze([])
@@ -191,6 +192,7 @@ export function useQuotationCaptureContext (props) {
     setCharge: (key, value) => set('ExtraChargesBreakup', stringifyCharges({ ...charges.value, [key]: value })),
     totals: computed(() => TOTALS.map(([label, key]) => ({ label, value: money(record.value[key]) }))),
     fulfillments: computed(() => FULFILLMENTS.map(([label, key]) => ({ label, value: record.value[key] }))),
+    fulfillmentMarks,
     answerLabel: key => answers.value[key]?.option ?? answers.value[key]?.value ?? '—'
   }
 }

@@ -12,7 +12,7 @@ const fulfillmentOptions = [
   { label: 'Items', value: 'ItemFulfillment' }, { label: 'Qty', value: 'QuantityFulfillment' },
   { label: 'Delivery', value: 'DeliveryFulfillment' }, { label: 'Quality', value: 'QualityFulfillment' }
 ]
-const fulfillmentMarks = { Yes: '✅', No: '❌', Partial: '⚠️' }
+export const fulfillmentMarks = { Yes: '✅', No: '❌', Partial: '⚠️' }
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
 
 export function mountQuotationEvaluation ({ pageState, routeInfo }) {

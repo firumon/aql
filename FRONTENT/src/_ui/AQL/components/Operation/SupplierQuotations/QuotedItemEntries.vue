@@ -42,6 +42,8 @@
                   :model-value="line.draft.DeliveryFulfillment" @update:model-value="setLine(line, 'DeliveryFulfillment', $event)" />
               </div>
             </div>
+            <q-input outlined hide-bottom-space label="Supplier Item Code" :model-value="line.draft.SupplierItemCode"
+              @update:model-value="setLine(line, 'SupplierItemCode', $event)" />
             <q-input outlined hide-bottom-space label="Description" type="textarea" rows="2" :model-value="line.draft.Description"
               @update:model-value="setLine(line, 'Description', $event)" />
             <q-input outlined hide-bottom-space label="Remarks" type="textarea" rows="2" :model-value="line.draft.Remarks"

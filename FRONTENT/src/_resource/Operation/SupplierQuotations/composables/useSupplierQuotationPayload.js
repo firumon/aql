@@ -99,6 +99,7 @@ export function buildQuotationItemRecord (item = {}, { sourceItem = {}, saved = 
     ...(saved?.Code ? { Code: saved.Code } : {}),
     ...(parentCode ? { SupplierQuotationCode: parentCode } : {}),
     RFQItemCode: sourceItem.Code, SKU: sourceItem.SKU, UOM: sourceItem.UOM,
+    SupplierItemCode: row.SupplierItemCode ?? '',
     Description: row.Description ?? sourceItem.Description ?? '',
     Quantity: quantity,
     MOQ: nonNegative(moq) ? Number(moq) : moq,

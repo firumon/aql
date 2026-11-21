@@ -123,7 +123,7 @@ function setup_getOperationSchemas() {
         {
             resourceName: CONFIG.OPERATION_SHEETS.SUPPLIER_QUOTATION_ITEMS,
             headers: [
-              'Code', 'SupplierQuotationCode', 'RFQItemCode', 'SKU', 'UOM', 'Description', 'Quantity', 'Rate', 'MOQ',
+              'Code', 'SupplierQuotationCode', 'RFQItemCode', 'SKU', 'SupplierItemCode', 'UOM', 'Description', 'Quantity', 'Rate', 'MOQ',
               'QualityFulfillment', 'DeliveryFulfillment', 'Avoided', 'Remarks', 'Status'
             ].concat(commonAuditColumns),
             statusDefault: 'Active',
@@ -131,8 +131,9 @@ function setup_getOperationSchemas() {
               Status: 'Active', Quantity: 0, Rate: 0, MOQ: 0, Avoided: ''
             },
             columnWidths: {
-              Code: 150, SupplierQuotationCode: 180, RFQItemCode: 150, SKU: 150, UOM: 100, Description: 240, Quantity: 100,
-              Rate: 100, MOQ: 100, QualityFulfillment: 165, DeliveryFulfillment: 165, Avoided: 100, Remarks: 220, Status: 100
+              Code: 150, SupplierQuotationCode: 180, RFQItemCode: 150, SKU: 150, SupplierItemCode: 150, UOM: 100,
+              Description: 240, Quantity: 100, Rate: 100, MOQ: 100, QualityFulfillment: 165, DeliveryFulfillment: 165,
+              Avoided: 100, Remarks: 220, Status: 100
             }
         },
         {

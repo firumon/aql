@@ -1,6 +1,6 @@
 <template>
   <div v-if="visible" :class="gutterClass">
-    <SectionDividerLabel label="Quote Totals and Fulfillment" />
+    <SectionDividerLabel label="Quote Total" />
     <q-card flat bordered :class="ui.cardClass">
       <q-card-section :class="gutterClass">
         <div class="row" :class="columnGutterClass">
@@ -26,17 +26,6 @@
             </div>
           </div>
         </div>
-        <div class="column">
-          <div class="row q-gutter-sm">
-            <q-chip v-for="entry in fulfillments" :key="entry.label" outline class="q-mr-none q-mb-none"
-              :color="entry.value === 'Yes' ? 'positive' : entry.value === 'Partial' ? 'warning' : 'grey-7'"
-              :label="entry.label + ' ' + entry.value" />
-          </div>
-        </div>
-        <div v-for="entry in totals" :key="entry.label" :class="ui.detailLineClass">
-          <span :class="ui.detailKeyClass">{{ entry.label }}</span>
-          <span :class="ui.detailValClass">{{ entry.value }}</span>
-        </div>
       </q-card-section>
     </q-card>
   </div>
@@ -49,8 +38,6 @@ import { useQuotationCaptureContext } from 'src/_ui/AQL/composables/Operation/Su
 
 defineOptions({ name: 'SupplierQuotationsQuotationFinancials', inheritAttrs: false })
 const props = defineProps({ step: [Number, String], gutter: String })
-const {
-  ui, visible, gutterClass, gridClass, record, charges, chargeKeys, chargeLabel, set, setCharge, totals, fulfillments
-} = useQuotationCaptureContext(props)
+const { ui, visible, gutterClass, gridClass, record, charges, chargeKeys, chargeLabel, set, setCharge } = useQuotationCaptureContext(props)
 const columnGutterClass = computed(() => 'q-col-gutter-x-' + (props.gutter || ui.gutterFallback))
 </script>
