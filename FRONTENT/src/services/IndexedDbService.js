@@ -236,6 +236,7 @@ export async function upsertResourceRows(resource, headers = [], rows = []) {
   const tx = db.transaction('resource-records', 'readwrite')
   const storedAt = Date.now()
   const pending = []
+  const storedRows = []
 
   // Puts are issued in the loop and awaited together, not one at a time.
   for (const row of rows) {
@@ -245,6 +246,7 @@ export async function upsertResourceRows(resource, headers = [], rows = []) {
     if (!code) continue
 
     const updatedAtRaw = updatedAtIndex === -1 ? null : row[updatedAtIndex]
+    storedRows.push(row)
     pending.push(tx.store.put({
       id: `${resource}::${code}`,
       resource,
@@ -261,7 +263,7 @@ export async function upsertResourceRows(resource, headers = [], rows = []) {
 
   for (const fn of rowListeners) {
     try {
-      fn(resource, rows)
+      fn(resource, storedRows, headers)
     } catch (error) {
       logger.error('Error in row listener', { error: error?.message || String(error) })
     }

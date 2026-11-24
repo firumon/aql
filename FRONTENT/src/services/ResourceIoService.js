@@ -19,6 +19,7 @@ import {
   storagesClear
 } from 'src/services/IndexedDbCacheService'
 import {
+  isBlankSyncRow,
   mapRowsToObjects,
   normalizeCursorValue,
   resolveSyncRows
@@ -250,7 +251,7 @@ async function persistBatchResourcePayload(resourceName, resourceData = {}) {
 
   if (!headers.length) return false
 
-  const rows = resourceData.rows
+  const rows = resourceData.rows.filter((row) => !isBlankSyncRow(row))
   if (rows.length > 0) {
     const timeoutMs = rows.length > 1000
       ? Math.min(30000, DB_TIMEOUT_MS + Math.ceil((rows.length - 1000) / 1000) * 3000)
@@ -379,12 +380,20 @@ export async function syncResourcesBatch(resourceNames = [], authorizedResources
         continue
       }
 
-      const headers = headersByResource[resourceName] || (await ensureHeaders(resourceName, authorizedResources)).data
+      const responseHeaders = Array.isArray(resourceResponse.headers) && resourceResponse.headers.length
+        ? resourceResponse.headers
+        : []
+      const headers = responseHeaders.length
+        ? responseHeaders
+        : (headersByResource[resourceName] || (await ensureHeaders(resourceName, authorizedResources)).data)
       if (!headers.length) {
         if (!unavailableResources.includes(resourceName)) {
           unavailableResources.push(resourceName)
         }
         continue
+      }
+      if (responseHeaders.length) {
+        resourceStatus?.setHeaders?.(resourceName, headers)
       }
       const unavailableIndex = unavailableResources.indexOf(resourceName)
       if (unavailableIndex !== -1) {
@@ -402,12 +411,21 @@ export async function syncResourcesBatch(resourceNames = [], authorizedResources
         continue
       }
 
+      const nonBlankRows = deltaRows.filter((row) => !isBlankSyncRow(row))
       let storageOk = true
-      if (deltaRows.length > 0) {
-        logger.debug('Upserting rows', { resource: resourceName, count: deltaRows.length })
-        const writeResult = await withTimeoutDetailed(upsertResourceRows(resourceName, headers, deltaRows), 0, `upsert:${resourceName}`)
-        if (writeResult.status !== 'success' || typeof writeResult.data !== 'number' || writeResult.data !== deltaRows.length) {
+      if (nonBlankRows.length > 0) {
+        logger.debug('Upserting rows', { resource: resourceName, count: nonBlankRows.length })
+        const writeResult = await withTimeoutDetailed(upsertResourceRows(resourceName, headers, nonBlankRows), 0, `upsert:${resourceName}`)
+        if (writeResult.status !== 'success' || typeof writeResult.data !== 'number') {
           logger.error('Failed or timed out row storage', { resource: resourceName, status: writeResult.status })
+          storageOk = false
+        } else if (writeResult.data !== nonBlankRows.length) {
+          logger.error('Row storage skipped non-blank rows missing Code', {
+            resource: resourceName,
+            expected: nonBlankRows.length,
+            stored: writeResult.data,
+            skipped: nonBlankRows.length - writeResult.data
+          })
           storageOk = false
         }
       }
@@ -672,12 +690,16 @@ export async function fetchResourceRecords(resourceName, authorizedResources = [
     else if (validEmpty) source = syncSuccess ? 'sync' : 'cache-empty'
     else if (hasFreshRows) source = syncSuccess ? 'sync' : 'cache'
 
+    const latestHeaders = Array.isArray(latestMeta?.headers) && latestMeta.headers.length
+      ? latestMeta.headers
+      : headers
+
     return {
       success: isSuccess,
       data: {
-        headers,
+        headers: latestHeaders,
         rows: effectiveRows,
-        records: mapRowsToObjects(effectiveRows, headers),
+        records: mapRowsToObjects(effectiveRows, latestHeaders),
         meta: {
           resource: resourceName,
           source,
@@ -892,10 +914,12 @@ export async function fetchResourceRecordsBatch(resourceNames = [], authorizedRe
       else if (validEmpty) source = wasSynced ? 'sync' : 'cache-empty'
       else if (wasSynced) source = 'sync'
 
+      const latestHeaders = Array.isArray(meta?.headers) && meta.headers.length ? meta.headers : state.headers
+
       resources[resourceName] = {
-        headers: state.headers,
+        headers: latestHeaders,
         rows,
-        records: mapRowsToObjects(rows, state.headers),
+        records: mapRowsToObjects(rows, latestHeaders),
         meta: {
           resource: resourceName,
           source,

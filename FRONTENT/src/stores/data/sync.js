@@ -86,12 +86,16 @@ export function createSync(state, relations) {
       if (idbRows.length) {
         const map = rows[resourceName]
         const resourceHeaders = headers[resourceName] || []
+        const codeIdx = resourceHeaders.indexOf('Code')
+        const codeIndex = codeIdx >= 0 ? codeIdx : 0
         const updatedAtIndex = resourceHeaders.indexOf('UpdatedAt')
         let changed = false
 
         for (const row of idbRows) {
           if (!row || !row.length) continue
-          const code = row[0]
+          const rawCode = row[codeIndex]
+          const code = rawCode === null || rawCode === undefined ? '' : String(rawCode).trim()
+          if (!code) continue
           const existing = map.get(code)
 
           if (!existing) {
@@ -125,8 +129,8 @@ export function createSync(state, relations) {
     return read
   }
 
-  onRowsUpserted((resource, upsertedRows) => {
-    setRows(resource, upsertedRows)
+  onRowsUpserted((resource, upsertedRows, upsertedHeaders) => {
+    setRows(resource, upsertedRows, upsertedHeaders)
   })
 
   // Holds seeding until login's cache reset finishes. Default OPEN: a page

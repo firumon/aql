@@ -37,24 +37,45 @@ export function createState() {
     }
   }
 
-  function setRows(resourceName, newRows) {
+  function codeIndexOf(resourceName) {
+    const idx = (headers[resourceName] || []).indexOf('Code')
+    return idx >= 0 ? idx : 0
+  }
+
+  function rowCodeOf(row, codeIndex) {
+    if (!Array.isArray(row) || row.length === 0) return ''
+    const raw = row[codeIndex]
+    return raw === null || raw === undefined ? '' : String(raw).trim()
+  }
+
+  function setRows(resourceName, newRows, headerList = null) {
     ensureResourceState(resourceName)
+    if (Array.isArray(headerList) && headerList.length) {
+      headers[resourceName] = headerList
+    }
     if (!newRows || newRows.length === 0) return
 
     const map = rows[resourceName]
+    const codeIndex = codeIndexOf(resourceName)
     for (const row of newRows) {
-      if (row && row.length > 0) {
-        map.set(row[0], row)
+      const code = rowCodeOf(row, codeIndex)
+      if (code) {
+        map.set(code, row)
       }
     }
     _bump(resourceName)
   }
 
-  function replaceRows(resourceName, newRows) {
+  function replaceRows(resourceName, newRows, headerList = null) {
     ensureResourceState(resourceName)
+    if (Array.isArray(headerList) && headerList.length) {
+      headers[resourceName] = headerList
+    }
     const map = new Map()
+    const codeIndex = codeIndexOf(resourceName)
     for (const row of newRows || []) {
-      if (row && row.length > 0) map.set(row[0], row)
+      const code = rowCodeOf(row, codeIndex)
+      if (code) map.set(code, row)
     }
     rows[resourceName] = map
     _bump(resourceName)

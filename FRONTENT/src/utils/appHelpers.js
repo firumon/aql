@@ -371,6 +371,10 @@ export function normalizeCursorValue(value) {
   return Number.isFinite(parsedTime) ? parsedTime : null
 }
 
+export function isBlankSyncRow(row) {
+  return !Array.isArray(row) || row.every((cell) => cell === null || cell === undefined || String(cell).trim() === '')
+}
+
 export function resolveSyncRows(responseData, headers) {
   if (Array.isArray(responseData?.rows)) {
     return responseData.rows

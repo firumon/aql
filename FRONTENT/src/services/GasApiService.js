@@ -1,4 +1,5 @@
 import { apiClient } from 'src/services/ApiClientService'
+import { isBlankSyncRow } from 'src/utils/appHelpers'
 import { createLogger, standardizeResponse } from './_logger'
 import { applySessionResync, buildSessionPayload } from 'src/services/SessionKeyService'
 import {
@@ -161,7 +162,7 @@ async function ingestResourcePayloads(resourcesPayload, token) {
       continue
     }
 
-    const rows = payload.rows
+    const rows = payload.rows.filter((row) => !isBlankSyncRow(row))
     let headers = Array.isArray(payload.headers) && payload.headers.length
       ? payload.headers
       : await resolveHeaders(resourceName, fallbackResources)
@@ -218,8 +219,10 @@ async function ingestResourcePayloads(resourcesPayload, token) {
         continue
       }
 
-      const rows = payload.rows
-      const headers = await resolveHeaders(resourceName, fallbackResources)
+      const rows = payload.rows.filter((row) => !isBlankSyncRow(row))
+      const headers = Array.isArray(payload.headers) && payload.headers.length
+        ? payload.headers
+        : await resolveHeaders(resourceName, fallbackResources)
       if (!headers.length) {
         logger.warn('Resource ingestion failed due to missing headers', { resource: resourceName })
         failedResources.push(resourceName)
