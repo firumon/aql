@@ -71,6 +71,8 @@ export const isTerminal = row => TERMINAL_STATES.includes(progressOf(row))
 export const isActiveRow = row => !!row && text(row.Status || 'Active') === 'Active'
 export const isEditable = row => isActiveRow(row) && isReceived(row)
 export const isPoEligible = row => isActiveRow(row) && progressOf(row) === SELECTED
+export const allowsPartialPo = row => ['YES', 'TRUE', '1'].includes(text(row?.PartialQuoting ?? row?.AllowPartialPO).toUpperCase())
+export const isDeclined = row => text(row?.ResponseType).toUpperCase() === 'DECLINED'
 export const isFullyFulfilledQuote = row => row?.ItemFulfillment === 'Yes' && row.QuantityFulfillment === 'Yes' &&
   row.DeliveryFulfillment === 'Yes' && row.QualityFulfillment === 'Yes'
 export const isItemAvoided = item => text(item?.Avoided).toUpperCase() === 'YES'
@@ -118,7 +120,7 @@ export function useSupplierQuotationProgress () {
     HEADER_FULFILLMENT_OPTIONS, ITEM_FULFILLMENT_OPTIONS, EXTRA_CHARGE_KEYS, QUOTATION_ACTIONS,
     progressOf, progressColor, progressIcon, progressLabel, chargeLabel, isReceived, isVerified, isRejected, isTerminal,
     isFullyFulfilledQuote, isItemAvoided,
-    isActiveRow, isEditable, isPoEligible, canReject, canQuotationAction, quotationActionsOf,
+    isActiveRow, isEditable, isPoEligible, allowsPartialPo, isDeclined, canReject, canQuotationAction, quotationActionsOf,
     stampOf, settledAt, daysSince, daysToExpiry, isExpired, isNearlyExpiring, workflowStamps, sortByDate
   }
 }
