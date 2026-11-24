@@ -283,7 +283,7 @@ export function syncConsumptionChain (pageState) {
   const hasReturnAdjustments = nodes.some((node) => node.resource === RETURNS && node.role === RETURN_ADJUSTMENT_ROLE)
   if (!hasReturnAdjustments) pageState.removeNode(RETURNS, RETURN_ADJUSTMENT_ROLE)
 
-  if (!soldItemsOf(pageState).length) pageState.removeNode(CONSUMPTIONS)
+  // Keep the main consumption node so the chosen outlet stays on the form.
   enforceToggles(pageState)
 
   pageState.setControls(CHAIN_SUCCESS, applied.successMsg || 'Consumption recorded.')
