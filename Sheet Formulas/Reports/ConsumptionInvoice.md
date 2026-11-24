@@ -64,7 +64,9 @@ The **ConsumptionInvoice Report** generates a comprehensive Consumption Invoice 
   TotalTaxVal, IFERROR(VALUE(INDEX(OrderRow, 1, Col_TaxAmount)), 0),
   TaxDetails, INDEX(OrderRow, 1, Col_TaxDetails),
   OutletReturnCodes, TRIM(INDEX(OrderRow, 1, Col_ReturnCodes)),
-  ReturnDeductionVal, IFERROR(VALUE(INDEX(OrderRow, 1, Col_ReturnDeduction)), 0),
+  RawReturnDeduction, INDEX(OrderRow, 1, Col_ReturnDeduction),
+  HasSavedReturnDeduction, TRIM(RawReturnDeduction & "") <> "",
+  ReturnDeductionVal, IFERROR(VALUE(RawReturnDeduction), 0),
   SettlementMismatchVal, IFERROR(VALUE(INDEX(OrderRow, 1, Col_SettlementMismatch)), 0),
   SettlementReason, INDEX(OrderRow, 1, Col_SettlementReason),
   ReasonLabel, IF(TRIM(SettlementReason) <> "", SettlementReason, "Bad Debt / Write-Off"),
@@ -168,6 +170,7 @@ The **ConsumptionInvoice Report** generates a comprehensive Consumption Invoice 
   FallbackReturnCodes, IFERROR(FILTER(ReturnAllCodes, (TOCOL(CHOOSECOLS(RawReturns, Col_Ret_CInv)) = CleanInput) * (ReturnAllCodes <> "Code")), ""),
   EffectiveReturnCodes, IF(HasReturnCodes, ReturnCodesList, FallbackReturnCodes),
   HasReturns, AND(HasOrder, INDEX(EffectiveReturnCodes, 1, 1) <> "", INDEX(EffectiveReturnCodes, 1, 1) <> "#N/A"),
+  IsSingleReturn, AND(HasReturns, ROWS(EffectiveReturnCodes) = 1),
 
   CleanReturnRows, IF(
     HasReturns,
@@ -182,6 +185,9 @@ The **ConsumptionInvoice Report** generates a comprehensive Consumption Invoice 
         RetQty, INDEX(ret_row, 1, Col_Ret_Qty),
         RetPrice, INDEX(ret_row, 1, Col_Ret_Price),
         RetTotal, IFERROR(VALUE(RetQty) * VALUE(RetPrice), 0),
+        RetLineCredit, IF(AND(IsSingleReturn, HasSavedReturnDeduction), ReturnDeductionVal, RetTotal),
+        RetCreditAdj, RetLineCredit - RetTotal,
+        RetLineCreditDisplay, IF(IsSingleReturn, ToTextAmt(RetLineCredit), ""),
         RetCInv, INDEX(ret_row, 1, Col_Ret_CInv),
         RetSInv, INDEX(ret_row, 1, Col_Ret_SInv),
         RetInvDisplay, IF(TRIM(RetCInv) <> "", TRIM(RetCInv), IF(TRIM(RetSInv) <> "", TRIM(RetSInv), ret_code)),
@@ -193,8 +199,16 @@ The **ConsumptionInvoice Report** generates a comprehensive Consumption Invoice 
 
         RetDisplayName, IF(RetProdName <> "", RetProdName & " (" & RetSku & ")", RetSku),
 
-        Line1, RowFn({5, k & "."; 6, RetDisplayName; 20, "Rate: " & ToTextAmt(RetPrice); 27, RetQty & " " & RetUOMName; 34, ToTextAmt(RetTotal)}),
-        Line2, RowFn({6, RetInvDisplay; 20, "Discount: 0.00"; 27, "Tax: 0.00"}),
+        Line1, RowFn({5, k & "."; 6, RetDisplayName; 20, "Rate: " & ToTextAmt(RetPrice); 27, RetQty & " " & RetUOMName; 34, RetLineCreditDisplay}),
+        Line2, IF(
+          IsSingleReturn,
+          IF(
+            ABS(RetCreditAdj) < 0.005,
+            RowFn({6, RetInvDisplay; 20, "Base: " & ToTextAmt(RetTotal)}),
+            RowFn({6, RetInvDisplay; 20, "Base: " & ToTextAmt(RetTotal); 27, "Credit Adj: " & ToTextAmt(RetCreditAdj)})
+          ),
+          RowFn({6, RetInvDisplay; 20, "Base: " & ToTextAmt(RetTotal); 27, "Credit in total"})
+        ),
         Block, VSTACK(Line1, Line2, RowFn({0, ""})),
         IF(k = 1, Block, VSTACK(acc, Block))
       ))
@@ -251,14 +265,23 @@ The **ConsumptionInvoice Report** generates a comprehensive Consumption Invoice 
         RowFn({0, ""})
       ),
 
+      ReturnSectionBody, IF(
+        AND(NOT(IsSingleReturn), HasSavedReturnDeduction),
+        VSTACK(
+          CleanReturnRows,
+          RowFn({16, "Total Return Credit Applied"; 34, ToTextAmt(EffectiveReturnDeduction)}),
+          RowFn({0, ""})
+        ),
+        VSTACK(CleanReturnRows, RowFn({0, ""}))
+      ),
+
       SectionWithReturns, IF(
         HasReturns,
         VSTACK(
           BaseHeader,
           RowFn({4, "RETURN ITEMS"}),
           RowFn({0, ""}),
-          CleanReturnRows,
-          RowFn({0, ""})
+          ReturnSectionBody
         ),
         BaseHeader
       ),
@@ -275,7 +298,7 @@ The **ConsumptionInvoice Report** generates a comprehensive Consumption Invoice 
         RowFn({16, "Invoice Discount"; 27, ToTextAmt(Discount)})
       ),
       SummaryWithReturns, IF(
-        HasReturns,
+        OR(HasReturns, EffectiveReturnDeduction > 0),
         VSTACK(SummaryBase, RowFn({16, "Return Items Amount"; 27, ToTextAmt(EffectiveReturnDeduction)})),
         SummaryBase
       ),
@@ -362,14 +385,14 @@ The formula imports data from three spreadsheets (resolving `MasterFileID`, `Out
 2. **Defensive Outlet Code & Username Detection**: Checks if `OutletCode` starts with `"OUT"`. If columns were swapped in the data row, it automatically swaps them back so `OutletCode` always gets the outlet code and `Username` always gets the username.
 3. **Full Outlet Information Formatting**: Resolves outlet name, contact person, phone, email, addresses, and TRN tax details dynamically using header indices from `Outlets!A1:V`. Combines non-blank fields with `CHAR(10)` line breaks.
 4. **Invoiced Items Card List**: Filters items for this invoice with `Active` status, looks up product name, variant values, and UOM name from `SKU!A2:I`, and stacks multi-row blocks (Line 1: Item #, Product, Rate, Qty & UOM, Total; Line 2: SKU & Variants, Discount, Tax).
-5. **Conditional Return Items Section**: If `OutletReturnCodes` (or matching returns in `OutletReturns`) exist, outputs a dedicated `"RETURN ITEMS"` section. Each return item shows:
-   - Line 1: Sequence number, `Product Name (SKU)`, Rate, Qty & UOM, Total.
-   - Line 2: `<ConsumptionInvoiceCode>`, Discount: 0.00, Tax: 0.00.
+5. **Conditional Return Items Section**: If `OutletReturnCodes` (or matching returns in `OutletReturns`) exist, outputs a dedicated `"RETURN ITEMS"` section:
+   - **Single return (`ROWS(EffectiveReturnCodes) = 1`)**: If `ReturnDeductionTotal` is present on the invoice, Line 1 column 34 displays `ReturnDeductionTotal` (the actual credit applied to the invoice); otherwise it falls back to `Qty * Price`. Line 2 shows `Base: <Qty * Price>`, and also shows `Credit Adj: <ReturnDeductionTotal - Base>` when the saved credit differs from `Qty * Price`.
+   - **Multiple returns (`ROWS(EffectiveReturnCodes) > 1`)**: Because `OutletReturns` does not store per-return tax, discount, or applied credit, Line 1 column 34 is left blank without inventing or splitting `ReturnDeductionTotal` across lines. Line 2 shows `Base: <Qty * Price>` and `Credit in total`, and a `Total Return Credit Applied` row at the bottom of `RETURN ITEMS` shows `ReturnDeductionTotal` in column 34.
    - If no returns exist, this entire section is omitted.
 6. **Tax Informations**: Parses `TaxDetails` JSON and outputs tax code, taxable amount, and tax amount per breakdown item.
 7. **Invoice Summary**:
    - `SubTotal` and `Invoice Discount`.
-   - `Return Items Amount` (only shown if return items exist).
+   - `Return Items Amount` (shown when return items exist or `ReturnDeductionTotal > 0`).
    - `Payable Amount` (`Subtotal - Discount + Tax - Return Items Amount`).
    - If `Progress = "PAID"`, leaves a blank separator row and outputs:
      - `Paid Amount` (`Payable Amount - SettlementMismatchAmount`).
