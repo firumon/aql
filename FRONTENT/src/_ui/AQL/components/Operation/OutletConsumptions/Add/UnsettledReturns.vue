@@ -48,6 +48,8 @@ import SectionDividerLabel from 'components/shared/SectionDividerLabel.vue'
 import { useCurrency } from 'src/composables/useCurrency'
 import { useConsumptionAddContext } from 'src/_ui/AQL/composables/Operation/OutletConsumptions/Add/useConsumptionAddContext'
 import { useSkuResource } from 'src/_resource/Master/SKUs/composables/useSkuResource'
+import { indexInvoiceItemsBySource, indexInvoicesByCode, returnCreditAmount } from 'src/_resource/Operation/OutletConsumptions/composables/useConsumptionInvoice'
+import { priceListForOutlet } from 'src/_resource/Operation/OutletConsumptions/composables/useConsumptionStock'
 import { formatDate } from 'src/_ui/AQL/composables/Operation/OutletConsumptions/View/useConsumptionView'
 import { NODE, CTRL, getCtrl, setCtrl } from 'src/_ui/AQL/composables/Operation/OutletConsumptions/Add/nodes'
 
@@ -60,6 +62,8 @@ const { _C } = useCurrency()
 const { getSku } = useSkuResource()
 
 const returns = resource(NODE.RETURNS)
+const invoiceItems = resource('OutletConsumptionInvoiceItems')
+const invoices = resource(NODE.INVOICES)
 
 const text = (value) => (value == null ? '' : String(value).trim())
 const num = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0)
@@ -71,6 +75,10 @@ const consumption = pageState.useNode(NODE.CONSUMPTION)
 const invoice = pageState.useNode(NODE.INVOICES)
 
 const outletCode = computed(() => text(consumption.node.value.record.OutletCode))
+const priceListCode = computed(() =>
+  text(invoice.node.value.record?.PriceListCode) || text(priceListForOutlet(outletCode.value)?.code))
+const invoiceItemsIndex = computed(() => indexInvoiceItemsBySource(invoiceItems.items.value))
+const invoicesByCode = computed(() => indexInvoicesByCode(invoices.items.value))
 
 /** Returns raised at this outlet that were meant to credit an invoice and never did. */
 const pendingReturns = computed(() => returns.items.value
@@ -87,7 +95,11 @@ const pendingReturns = computed(() => returns.items.value
       name: text(info.productName) || text(row.SKU),
       variant: variants || text(row.SKU),
       qty: num(row.Qty),
-      value: num(row.Qty) * num(row.Price),
+      value: returnCreditAmount(row, {
+        invoiceItemsIndex: invoiceItemsIndex.value,
+        invoicesByCode: invoicesByCode.value,
+        priceListCode: priceListCode.value
+      }),
       reason: text(row.Reason),
       date: text(row.Date)
     }

@@ -9,7 +9,11 @@ import {
   buildReturnInvoiceAdjustmentLinkedNodes,
   buildReturnInvoiceCreditReversalNodes
 } from 'src/_resource/Operation/OutletReturns/composables/useReturnPayload'
-import { calculateConsumptionInvoice, makeLineTaxResolver } from 'src/_resource/Operation/OutletConsumptions/composables/useConsumptionInvoice'
+import {
+  calculateConsumptionInvoice,
+  makeLineTaxResolver,
+  sumReturnCredits
+} from 'src/_resource/Operation/OutletConsumptions/composables/useConsumptionInvoice'
 import { priceOf, priceListForOutlet } from 'src/_resource/Operation/OutletConsumptions/composables/useConsumptionStock'
 import { toDateTime24 } from 'src/utils/dateHelpers'
 import { dueDateFrom } from './useInvoiceCalculation'
@@ -341,6 +345,9 @@ export function buildInvoiceGenerationNodes ({
   lines = [],
   consumptionCodes = [],
   returnRows = [],
+  invoiceItems = [],
+  invoices = [],
+  returnDeduction = null,
   discountType = 'FLAT',
   discountValue = 0,
   comment = '',
@@ -357,7 +364,9 @@ export function buildInvoiceGenerationNodes ({
   // The credit an outlet's uninvoiced returns are worth. Summed here rather than passed in,
   // so the deduction on the bill and the returns marked adjusted below can never describe
   // different sets of rows.
-  const returnDeduction = credits.reduce((sum, row) => sum + (num(row.Qty) * num(row.Price)), 0)
+  const deduction = returnDeduction !== null && returnDeduction !== undefined
+    ? num(returnDeduction)
+    : sumReturnCredits(credits, { invoiceItems, invoices, priceListCode })
 
   const check = validateInvoiceDraft({ outletCode, priceListCode, lines, dueDate: text(dueDate) || invoiceDate })
   if (!check.valid) return [{ valid: false, message: check.message }]
@@ -367,7 +376,7 @@ export function buildInvoiceGenerationNodes ({
     priceListCode,
     discountType,
     discountValue,
-    returnDeduction,
+    returnDeduction: deduction,
     calculateLineTax,
     // Only forwarded when supplied: the engine defaults this parameter to its own price
     // lookup, and passing `null` would override that default with nothing.

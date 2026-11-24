@@ -369,6 +369,116 @@ export function netPayableOf (row = {}) {
   return Math.max(0, taxable - discount + toNumber(entry.TotalTaxAmount) - toNumber(entry.ReturnDeductionTotal))
 }
 
+export function indexInvoiceItemsBySource (invoiceItems = []) {
+  const index = new Map()
+  for (const raw of Array.isArray(invoiceItems) ? invoiceItems : []) {
+    const line = asRow(raw)
+    const status = text(line.Status).toUpperCase()
+    if (status && status !== 'ACTIVE') continue
+    const code = text(line.OutletConsumptionInvoiceCode)
+    const sku = text(line.SKU)
+    if (!code || !sku) continue
+
+    const qty = toNumber(line.Qty)
+    const price = toNumber(line.Price)
+    const rawTotal = line.Total === '' || line.Total === null || line.Total === undefined
+      ? lineTotal(qty, price)
+      : toNumber(line.Total)
+
+    const key = `${code}::${sku}`
+    const entry = index.get(key) || { qty: 0, total: 0, discount: 0, taxable: 0, tax: 0 }
+    entry.qty += qty
+    entry.total += rawTotal
+    entry.discount += toNumber(line.Discount)
+    entry.taxable += toNumber(line.TaxableAmount)
+    entry.tax += toNumber(line.TaxAmount)
+    index.set(key, entry)
+  }
+  return index
+}
+
+export function indexInvoicesByCode (invoices = []) {
+  const index = new Map()
+  for (const raw of Array.isArray(invoices) ? invoices : []) {
+    const row = asRow(raw)
+    const status = text(row.Status).toUpperCase()
+    if (status && status !== 'ACTIVE') continue
+    const code = text(row.Code)
+    if (code) index.set(code, row)
+  }
+  return index
+}
+
+export function returnCreditAmount (returnRow, {
+  invoiceItemsIndex = null,
+  invoiceItems = [],
+  invoicesByCode = null,
+  invoices = [],
+  priceListCode = ''
+} = {}) {
+  const row = asRow(returnRow)
+  const qty = Math.abs(toNumber(row.Qty))
+  const price = toNumber(row.Price)
+  if (qty <= 0) return 0
+
+  const sourceInvoiceCode = text(row.SourceInvoiceCode)
+  const sku = text(row.SKU)
+  const itemIndex = invoiceItemsIndex || (Array.isArray(invoiceItems) && invoiceItems.length ? indexInvoiceItemsBySource(invoiceItems) : null)
+  const invIndex = invoicesByCode || (Array.isArray(invoices) && invoices.length ? indexInvoicesByCode(invoices) : null)
+  const sourceInvoice = sourceInvoiceCode && invIndex ? invIndex.get(sourceInvoiceCode) : null
+
+  if (sourceInvoiceCode && sku && itemIndex) {
+    const billed = itemIndex.get(`${sourceInvoiceCode}::${sku}`)
+    if (billed && billed.qty > 0) {
+      const unitPrice = billed.total / billed.qty
+      if (price <= 0 || Math.abs(price - unitPrice) < 0.01) {
+        const legacyMissingTax = billed.taxable === 0 && billed.tax === 0 && billed.discount < billed.total
+        let billedNet = legacyMissingTax
+          ? Math.max(0, billed.total - billed.discount)
+          : (billed.taxable + billed.tax)
+
+        if (sourceInvoice) {
+          const headerSubtotal = toNumber(sourceInvoice.Subtotal) || toNumber(sourceInvoice.TotalTaxableAmount)
+          const headerDiscount = toNumber(sourceInvoice.Discount)
+          const isPostTax = invoicePolicyOf(sourceInvoice.PriceListCode).discountTaxPolicy === POST_TAX
+          if (legacyMissingTax && headerSubtotal > 0) {
+            const headerTax = toNumber(sourceInvoice.TotalTaxAmount) || toNumber(sourceInvoice.Tax)
+            if (headerTax > 0) billedNet += (billed.total / headerSubtotal) * headerTax
+          }
+          if (headerDiscount > 0 && headerSubtotal > 0 && (isPostTax || (legacyMissingTax && billed.discount === 0))) {
+            billedNet = Math.max(0, billedNet - (billed.total / headerSubtotal) * headerDiscount)
+          }
+        }
+
+        return (billedNet / billed.qty) * qty
+      }
+    }
+  }
+
+  if (price <= 0) return 0
+  const fallbackList = text(sourceInvoice?.PriceListCode) || text(priceListCode)
+  const tax = makeLineTaxResolver({ priceListCode: fallbackList, resolvePrice: () => price })({ skuCode: sku, quantity: qty })
+  return toNumber(tax.taxableAmount) + toNumber(tax.taxAmount)
+}
+
+export function sumReturnCredits (returnRows = [], {
+  invoiceItemsIndex = null,
+  invoiceItems = [],
+  invoicesByCode = null,
+  invoices = [],
+  priceListCode = ''
+} = {}) {
+  const rows = Array.isArray(returnRows) ? returnRows : []
+  if (!rows.length) return 0
+  const itemIndex = invoiceItemsIndex || (Array.isArray(invoiceItems) && invoiceItems.length ? indexInvoiceItemsBySource(invoiceItems) : null)
+  const invIndex = invoicesByCode || (Array.isArray(invoices) && invoices.length ? indexInvoicesByCode(invoices) : null)
+  return rows.reduce((sum, row) => sum + returnCreditAmount(row, {
+    invoiceItemsIndex: itemIndex,
+    invoicesByCode: invIndex,
+    priceListCode
+  }), 0)
+}
+
 // Composable shape for setup-context callers. Same functions, one import (§5).
 export function useConsumptionInvoice () {
   return {
@@ -381,7 +491,11 @@ export function useConsumptionInvoice () {
     makeLineTaxResolver,
     calculateConsumptionInvoice,
     storedTaxBreakdown,
-    netPayableOf
+    netPayableOf,
+    indexInvoiceItemsBySource,
+    indexInvoicesByCode,
+    returnCreditAmount,
+    sumReturnCredits
   }
 }
 

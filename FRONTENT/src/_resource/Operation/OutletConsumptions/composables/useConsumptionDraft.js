@@ -127,6 +127,21 @@ function chainInputs (pageState) {
   const completingVisit = getCtl(pageState, CTL.COMPLETE_VISIT, true) === true &&
     !!text(form.OutletVisitCode)
 
+  const returnRows = storeRows('OutletReturns')
+  const adjustedReturnCodes = (getCtl(pageState, CTL.ADJUSTED_RETURNS, []) || []).map(text).filter(Boolean)
+  const sourceInvoiceCodes = new Set(
+    returnRows
+      .filter((row) => adjustedReturnCodes.includes(text(row?.Code)))
+      .map((row) => text(row?.SourceInvoiceCode))
+      .filter(Boolean)
+  )
+  const invoiceItems = sourceInvoiceCodes.size
+    ? storeRows('OutletConsumptionInvoiceItems').filter((row) => sourceInvoiceCodes.has(text(row?.OutletConsumptionInvoiceCode)))
+    : []
+  const invoices = sourceInvoiceCodes.size
+    ? storeRows('OutletConsumptionInvoices').filter((row) => sourceInvoiceCodes.has(text(row?.Code)))
+    : []
+
   return {
     form,
     countRows: countRowsOf(sold, returned, outletStorages, text(form.OutletCode)),
@@ -134,9 +149,11 @@ function chainInputs (pageState) {
     outletStorages,
     warehouseStorages: storeRows('WarehouseStorages'),
     operatingRules: storeRows('OutletOperatingRules'),
-    returnRows: storeRows('OutletReturns'),
+    returnRows,
+    invoiceItems,
+    invoices,
     returnMetaOf: (sku) => returnMetaFrom(returnBySku.get(text(sku))),
-    adjustedReturnCodes: (getCtl(pageState, CTL.ADJUSTED_RETURNS, []) || []).map(text).filter(Boolean),
+    adjustedReturnCodes,
     generateInvoice: pageState.hasNode(INVOICES) && getCtl(pageState, CTL.INVOICING, true) === true,
     priceListCode,
     dueDate: text(invoiceRecord.DueDate),

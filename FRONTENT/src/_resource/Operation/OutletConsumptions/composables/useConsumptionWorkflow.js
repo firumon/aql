@@ -4,6 +4,7 @@ import {
 } from 'src/_resource/Operation/OutletVisits/composables/useVisitPayload'
 import { buildRestockChainNodes } from 'src/_resource/Operation/OutletRestocks/composables/useRestockPayload'
 import { toNumber, soldRowsOf, returnRowsOf, validateConsumption } from './useConsumptionStock'
+import { sumReturnCredits } from './useConsumptionInvoice'
 import {
   consumptionCompositeNode,
   buildConsumptionMovementsNode,
@@ -30,6 +31,8 @@ export function buildConsumptionWorkflowChainNodes ({
   operatingRules = [],
   returnMetaOf = () => ({}),
   returnRows = [],
+  invoiceItems = [],
+  invoices = [],
   adjustedReturnCodes = [],
   generateInvoice = true,
   priceListCode = '',
@@ -113,7 +116,7 @@ export function buildConsumptionWorkflowChainNodes ({
     const invoice = buildInvoiceNodes(entry, sold, {
       priceListCode,
       dueDate: text(dueDate),
-      returnDeduction: returnDeductionOf(returnRows, adjustedCodes),
+      returnDeduction: returnDeductionOf(returnRows, adjustedCodes, { invoiceItems, invoices, priceListCode }),
       discountType: text(discountType) || 'FLAT',
       discountValue: Number(discountValue) || 0,
       invoiceComment: text(invoiceComment),
@@ -204,12 +207,12 @@ export function buildConsumptionWorkflowChainNodes ({
   ]
 }
 
-function returnDeductionOf (returnRows = [], codes = []) {
+function returnDeductionOf (returnRows = [], codes = [], { invoiceItems = [], invoices = [], priceListCode = '' } = {}) {
   if (!codes?.length) return 0
-  return asList(returnRows)
+  const selected = asList(returnRows)
     .map(asRow)
     .filter((row) => codes.includes(text(row.Code)))
-    .reduce((sum, row) => sum + toNumber(row.Qty) * toNumber(row.Price), 0)
+  return sumReturnCredits(selected, { invoiceItems, invoices, priceListCode })
 }
 
 export function useConsumptionWorkflow () {

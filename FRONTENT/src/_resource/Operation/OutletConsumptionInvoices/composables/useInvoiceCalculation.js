@@ -40,6 +40,10 @@ import {
   netPayableOf,
   storedTaxBreakdown,
   invoicePolicyOf,
+  indexInvoiceItemsBySource,
+  indexInvoicesByCode,
+  returnCreditAmount,
+  sumReturnCredits,
   PRE_TAX,
   POST_TAX
 } from 'src/_resource/Operation/OutletConsumptions/composables/useConsumptionInvoice'
@@ -285,7 +289,11 @@ export function useInvoiceCalculation () {
     calculateConsumptionInvoice,
     netPayableOf,
     storedTaxBreakdown,
-    invoicePolicyOf
+    invoicePolicyOf,
+    indexInvoiceItemsBySource,
+    indexInvoicesByCode,
+    returnCreditAmount,
+    sumReturnCredits
   }
 }
 
@@ -299,6 +307,10 @@ export {
   netPayableOf,
   storedTaxBreakdown,
   invoicePolicyOf,
+  indexInvoiceItemsBySource,
+  indexInvoicesByCode,
+  returnCreditAmount,
+  sumReturnCredits,
   PRE_TAX,
   POST_TAX
 }

@@ -54,7 +54,10 @@
 // column; Layer 2 turns it into the deduction and the returns the batch closes.
 import { computed, useAttrs } from 'vue'
 import SectionDividerLabel from 'components/shared/SectionDividerLabel.vue'
-import { creditableReturnsOf } from 'src/_resource/Operation/OutletConsumptionInvoices/composables/useInvoiceDraft'
+import {
+  creditableReturnsOf,
+  creditableReturnCreditMap
+} from 'src/_resource/Operation/OutletConsumptionInvoices/composables/useInvoiceDraft'
 import {
   useInvoiceAddContext,
   NODE,
@@ -77,19 +80,24 @@ const text = (value) => (value == null ? '' : String(value).trim())
 const num = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0)
 
 const outletCode = computed(() => text(pageState.getRecord('OutletCode', NODE)))
+const priceListCode = computed(() => text(pageState.getRecord('PriceListCode', NODE)))
 
-const entries = computed(() => creditableReturnsOf(outletCode.value).map((row) => {
-  const label = skuLabelOf(row.SKU)
-  return {
-    code: text(row.Code),
-    date: text(row.Date),
-    qty: num(row.Qty),
-    amount: num(row.Qty) * num(row.Price),
-    reason: text(row.Reason),
-    primary: label.primary,
-    secondary: label.secondary
-  }
-}))
+const entries = computed(() => {
+  const credits = creditableReturnCreditMap(outletCode.value, priceListCode.value)
+  return creditableReturnsOf(outletCode.value).map((row) => {
+    const code = text(row.Code)
+    const label = skuLabelOf(row.SKU)
+    return {
+      code,
+      date: text(row.Date),
+      qty: num(row.Qty),
+      amount: credits.get(code) ?? 0,
+      reason: text(row.Reason),
+      primary: label.primary,
+      secondary: label.secondary
+    }
+  })
+})
 
 const applyReturns = computed({
   get: () => pageState.getControls(CTRL.APPLY_RETURNS, false, NODE) === true,

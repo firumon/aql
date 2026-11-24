@@ -17,6 +17,7 @@ import {
   INVOICE_CONTROL,
   INVOICE_LINE_BASE_PRICE,
   creditedReturnsOfInvoice,
+  returnCreditMap,
   buildInvoiceEditInitNodes,
   invoiceEditDerivations,
   syncInvoiceEdit
@@ -116,19 +117,24 @@ export function useInvoiceEditContext () {
     if (row) setLinePrice(at, row[INVOICE_LINE_BASE_PRICE])
   }
 
-  const creditedReturns = computed(() => creditedReturnsOfInvoice(code.value).map((row) => {
-    const label = skuLabelOf(row.SKU)
-    return {
-      code: text(row.Code),
-      date: text(row.Date),
-      qty: num(row.Qty),
-      price: num(row.Price),
-      amount: num(row.Qty) * num(row.Price),
-      reason: text(row.Reason),
-      primary: label.primary,
-      secondary: label.secondary
-    }
-  }))
+  const creditedReturns = computed(() => {
+    const rows = creditedReturnsOfInvoice(code.value)
+    const credits = returnCreditMap(rows, text(record.value?.PriceListCode))
+    return rows.map((row) => {
+      const returnCode = text(row.Code)
+      const label = skuLabelOf(row.SKU)
+      return {
+        code: returnCode,
+        date: text(row.Date),
+        qty: num(row.Qty),
+        price: num(row.Price),
+        amount: credits.get(returnCode) ?? 0,
+        reason: text(row.Reason),
+        primary: label.primary,
+        secondary: label.secondary
+      }
+    })
+  })
 
   return {
     pageState,

@@ -9,7 +9,11 @@ import {
   resolvePriceListCode,
   invoiceDueDaysFor,
   dueDateFrom,
-  storedTaxBreakdown
+  storedTaxBreakdown,
+  indexInvoiceItemsBySource,
+  indexInvoicesByCode,
+  returnCreditAmount,
+  sumReturnCredits
 } from './useInvoiceCalculation'
 import {
   invoiceNode,
@@ -98,7 +102,31 @@ export function creditedReturnRows (pageState) {
     .filter((row) => chosen.has(text(row.Code)))
 }
 
-const deductionOf = (rows) => rows.reduce((sum, row) => sum + num(row.Qty) * num(row.Price), 0)
+export function returnCreditMap (rows = [], priceListCode = '') {
+  const list = Array.isArray(rows) ? rows : []
+  const credits = new Map()
+  if (!list.length) return credits
+  const itemIndex = indexInvoiceItemsBySource(useRecord().rows(INVOICE_ITEMS))
+  const invIndex = indexInvoicesByCode(useRecord().rows(INVOICES))
+  for (const row of list) {
+    credits.set(text(row.Code), returnCreditAmount(row, {
+      invoiceItemsIndex: itemIndex,
+      invoicesByCode: invIndex,
+      priceListCode
+    }))
+  }
+  return credits
+}
+
+export function creditableReturnCreditMap (outletCode, priceListCode = '') {
+  return returnCreditMap(creditableReturnsOf(outletCode), priceListCode)
+}
+
+const deductionOf = (rows, priceListCode = '') => sumReturnCredits(rows, {
+  invoiceItems: useRecord().rows(INVOICE_ITEMS),
+  invoices: useRecord().rows(INVOICES),
+  priceListCode
+})
 
 // ─── The derive handlers ─────────────────────────────────────────────────────
 
@@ -253,7 +281,7 @@ export function syncInvoiceDraft (pageState) {
   if (!pageState.hasNode(INVOICES)) return
 
   const credits = creditedReturnRows(pageState)
-  const deduction = deductionOf(credits)
+  const deduction = deductionOf(credits, text(record(pageState).PriceListCode))
   // Written BEFORE the reprice: the engine reads it off the record to reach the payable.
   if (num(record(pageState).ReturnDeductionTotal) !== deduction) {
     pageState.setRecord('ReturnDeductionTotal', deduction, INVOICES)
@@ -287,6 +315,8 @@ export function syncInvoiceDraft (pageState) {
     lines,
     consumptionCodes,
     returnRows: credits,
+    invoiceItems: useRecord().rows(INVOICE_ITEMS),
+    invoices: useRecord().rows(INVOICES),
     discountType: text(getCtl(pageState, CTL.DISCOUNT_TYPE, 'FLAT')) || 'FLAT',
     discountValue: num(getCtl(pageState, CTL.DISCOUNT_VALUE, 0)),
     comment: text(form.ProgressPendingPaymentComment),
@@ -512,6 +542,8 @@ export function useInvoiceDraft () {
     applyInvoiceOutlet,
     invoiceableConsumptionsOf,
     creditableReturnsOf,
+    returnCreditMap,
+    creditableReturnCreditMap,
     creditedReturnRows,
     creditedReturnsOfInvoice,
     buildInvoiceEditInitNodes,
