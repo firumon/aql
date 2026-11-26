@@ -1,41 +1,23 @@
 <template>
-  <div v-if="!pending && purchaseOrder">
-    <SectionDividerLabel :label="finalTitle" />
+  <div :class="[attrs.class, `q-gutter-y-${attrs.gutter || ui.gutterFallback}`]">
+    <SectionDividerLabel :label="title" />
 
     <q-card flat bordered :class="ui.cardClass">
-      <q-card-section>
-        <div :class="ui.detailGridClass">
-          <div class="items-center" :class="[ui.detailLineClass, ui.detailRowClass]" :style="rowDelay(0)">
-            <span :class="ui.detailKeyClass">Items subtotal</span>
-            <span class="col overflow-hidden flex justify-end items-center" :class="ui.detailValClass">
-              {{ money(totals.subtotal) }}
-            </span>
-          </div>
+      <q-card-section v-if="pending">
+        <q-skeleton type="text" width="40%" class="q-mb-sm" />
+        <q-skeleton type="text" width="80%" />
+      </q-card-section>
 
-          <div
-            v-for="(charge, index) in totals.breakdown"
-            :key="charge.key"
-            class="items-center"
-            :class="[ui.detailLineClass, ui.detailRowClass]"
-            :style="rowDelay(index + 1)"
-          >
-            <span :class="ui.detailKeyClass">{{ chargeLabel(charge.key) }}</span>
-            <span class="col overflow-hidden flex justify-end items-center" :class="ui.detailValClass">
-              {{ money(charge.amount) }}
-            </span>
-          </div>
-        </div>
+      <q-card-section v-else-if="!record" class="text-center q-py-lg">
+        <q-icon name="inventory_2" :size="ui.emptyIconSize" :color="ui.emptyIconColor" class="q-mb-sm block q-mx-auto" />
+        <div :class="ui.emptyTitleClass">No order totals</div>
+      </q-card-section>
 
-        <q-separator class="q-my-sm" />
-
-        <div class="row items-center justify-between">
-          <span class="text-subtitle2 text-weight-bold">
-            Total
-            <span v-if="totals.charges" class="text-caption text-grey-7 q-ml-xs">
-              ({{ money(totals.subtotal) }} + {{ money(totals.charges) }})
-            </span>
-          </span>
-          <span class="text-subtitle1 text-weight-bold">{{ money(totals.total) }}</span>
+      <q-card-section v-else :class="ui.detailGridClass">
+        <div v-for="(entry, index) in totals" :key="entry.label" :class="[ui.detailLineClass, ui.detailRowClass]"
+          :style="rowDelay(index)">
+          <span :class="[ui.detailKeyClass, { 'q-pl-md text-caption': entry.part }]">{{ entry.label }}</span>
+          <span :class="[ui.detailValClass, { 'text-weight-bold': entry.total }]">{{ entry.value }}</span>
         </div>
       </q-card-section>
     </q-card>
@@ -43,21 +25,13 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { useAttrs } from 'vue'
 import SectionDividerLabel from 'components/shared/SectionDividerLabel.vue'
 import { usePurchaseOrderView } from 'src/_ui/AQL/composables/Operation/PurchaseOrders/View/usePurchaseOrderView'
-import { usePurchaseOrderViewContext } from 'src/_ui/AQL/composables/Operation/PurchaseOrders/View/usePurchaseOrderViewContext'
 
 defineOptions({ name: 'PurchaseOrdersViewOrderTotals', inheritAttrs: false })
+defineProps({ title: { type: String, default: 'Order Totals' } })
 
-const props = defineProps({
-  title: { type: [String, Function], default: 'Order Value' }
-})
-
-const { evaluate, ui } = usePurchaseOrderViewContext()
-const { purchaseOrder, totals, pending, money, chargeLabel } = usePurchaseOrderView()
-
-const finalTitle = computed(() => evaluate(props.title))
-
-const rowDelay = (index) => ({ animationDelay: `${index * ui.rowStaggerMs}ms` })
+const attrs = useAttrs()
+const { ui, pending, record, rowDelay, totals } = usePurchaseOrderView()
 </script>

@@ -1,188 +1,123 @@
-import { computed, onMounted } from 'vue'
-import { usePageRecord } from 'src/composables/resources/usePageRecord'
+import { computed, inject, onMounted, ref } from 'vue'
 import { useCurrency } from 'src/composables/useCurrency'
+import { usePageRecord } from 'src/composables/resources/usePageRecord'
+import { useResourceConfig } from 'src/composables/resources/useResourceConfig'
+import { useResourceNav } from 'src/composables/resources/useResourceNav'
+import { humanizeString } from 'src/utils/appHelpers'
+import { toDateOnly, toDateTime24 } from 'src/utils/dateHelpers'
 import { useSkuResource } from 'src/_resource/Master/SKUs/composables/useSkuResource'
+import { useSupplierResource } from 'src/_resource/Master/Suppliers/composables/useSupplierResource'
+import { useTaxResource } from 'src/_resource/Master/Taxes/composables/useTaxResource'
 import { useWarehouseResource } from 'src/_resource/Master/Warehouses/composables/useWarehouseResource'
+import { usePurchaseOrderResource } from 'src/_resource/Operation/PurchaseOrders/composables/usePurchaseOrderResource'
 import {
-  progressLabel,
-  progressColor,
-  progressIcon,
-  lineProgressLabel,
-  lineProgressColor,
-  lineProgressIcon,
-  chargeLabel,
-  canReceive,
-  canCancel,
-  isCancelled,
-  workflowStamps
+  chargeLabel, parseCodes, progressColor, progressIcon, progressLabel, workflowStamps
 } from 'src/_resource/Operation/PurchaseOrders/composables/usePurchaseOrderProgress'
 import {
-  purchaseOrderTotals,
-  lineFulfilmentState,
-  receivedQtyByPurchaseOrderItem,
-  normalizeNumber
-} from 'src/_resource/Operation/PurchaseOrders/composables/usePurchaseOrderTotals'
-import { acceptedQty } from 'src/_resource/Operation/POReceivings/composables/usePOReceivingInspection'
-import { usePurchaseOrderViewContext } from './usePurchaseOrderViewContext'
+  parsePurchaseOrderRequirements, usePurchaseOrderRequirements
+} from 'src/_resource/Operation/PurchaseOrders/composables/usePurchaseOrderRequirements'
+import { lineTotal, parseExtraChargesBreakup } from 'src/_resource/Operation/PurchaseOrders/composables/usePurchaseOrderTotals'
+import { useAQLConfig } from 'src/_ui/AQL/composables/useAQLConfig'
 
-const CHILD = 'PurchaseOrderItems'
-
-const text = (value) => String(value ?? '').trim()
-const asRow = (value) => (value && typeof value === 'object' ? value : {})
-const isActive = (value) => text(asRow(value).Status || 'Active') === 'Active'
-
-export { progressLabel, progressColor, progressIcon, lineProgressLabel, lineProgressColor, lineProgressIcon, chargeLabel, workflowStamps }
-
-export function formatStampDate (value) {
-  const raw = text(value)
-  if (!raw) return ''
-  const parsed = new Date(raw)
-  if (Number.isNaN(parsed.getTime())) return raw
-  return parsed.toLocaleString(undefined, {
-    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
-  })
-}
+const RELATED_RESOURCES = ['PurchaseOrderItems', 'Suppliers', 'Warehouses', 'Currencies', 'SKUs', 'Products', 'Taxes']
+const LINKS = [
+  { label: 'Supplier Quotations', field: 'SupplierQuotationCodes', legacyField: 'SupplierQuotationCode',
+    resource: 'SupplierQuotations', slug: 'supplier-quotations' },
+  { label: 'Procurements', field: 'ProcurementCodes', legacyField: 'ProcurementCode',
+    resource: 'Procurements', slug: 'procurements' }
+]
+const TOTALS = [
+  ['Subtotal', 'SubtotalAmount'], ['Discount', 'DiscountAmount'], ['Tax', 'TaxAmount'],
+  ['Recoverable Tax', 'RecoverableTaxAmount'], ['Extra Charges', 'ExtraCharges']
+]
+const views = new WeakMap()
 
 export function usePurchaseOrderView () {
-  const { resourceRecord } = usePurchaseOrderViewContext()
+  const resourceRecord = inject('resourceRecord')
+  if (views.has(resourceRecord)) return views.get(resourceRecord)
 
-  const orderItems = usePageRecord(CHILD)
-  const receivings = usePageRecord('POReceivings')
-  const receivingItems = usePageRecord('POReceivingItems')
-  const suppliers = usePageRecord('Suppliers')
-  const warehouses = usePageRecord('Warehouses')
-  const skus = usePageRecord('SKUs')
-  const products = usePageRecord('Products')
-
-  const { skuLabelOf } = useSkuResource()
-  const { getWarehouse } = useWarehouseResource()
+  const { record, loading } = resourceRecord
+  const ui = useAQLConfig()
+  const nav = useResourceNav()
+  const { allowed } = useResourceConfig('PurchaseOrders')
   const { _C } = useCurrency()
+  const { getSupplier } = useSupplierResource()
+  const { getWarehouse } = useWarehouseResource()
+  const { getSku } = useSkuResource()
+  const { getTax } = useTaxResource()
+  const { orderItemsOf } = usePurchaseOrderResource()
+  const { catalogue } = usePurchaseOrderRequirements()
+  const relatedLoading = ref(true)
+  const related = RELATED_RESOURCES.map(name => [name, usePageRecord(name)])
 
-  onMounted(() => {
-    ;[orderItems, receivings, receivingItems, suppliers, warehouses, skus, products]
-      .forEach((resource) => resource.reload())
+  onMounted(async () => {
+    await Promise.allSettled(related.filter(([name]) => allowed('read', name)).map(([, page]) => page.reload()))
+    relatedLoading.value = false
   })
 
-  const purchaseOrder = computed(() => resourceRecord?.record?.value || null)
-  const loading = computed(() => resourceRecord?.loading?.value === true)
-  const pending = computed(() => !purchaseOrder.value && loading.value)
-
-  const currency = computed(() => text(purchaseOrder.value?.Currency))
-
-  function money (amount) {
-    const value = normalizeNumber(amount)
-    try {
-      return currency.value ? _C(value, true, currency.value, currency.value) : _C(value, true)
-    } catch {
-      return `${currency.value || ''} ${value.toFixed(2)}`.trim()
-    }
-  }
-
-  const supplierName = computed(() => {
-    const code = text(purchaseOrder.value?.SupplierCode)
-    if (!code) return ''
-    const master = suppliers.items.value.map(asRow).find((row) => text(row.Code) === code)
-    return text(master?.Name) || code
+  const header = computed(() => {
+    const order = record.value || {}
+    return [
+      { label: 'PO Code', value: order.Code },
+      { label: 'Supplier', value: getSupplier(order.SupplierCode)?.Name || order.SupplierCode },
+      { label: 'PO Date', value: toDateOnly(order.PODate) || order.PODate },
+      { label: 'Expected Delivery Date', value: toDateOnly(order.ExpectedDeliveryDate) || order.ExpectedDeliveryDate },
+      { label: 'Ship-to Warehouse', value: getWarehouse(order.ShipToWarehouseCode)?.name || order.ShipToWarehouseCode },
+      { label: 'Created By', value: order.Username },
+      { label: 'Currency', value: order.Currency }
+    ]
   })
 
-  const warehouseName = computed(() => {
-    const code = text(purchaseOrder.value?.ShipToWarehouseCode)
-    if (!code) return ''
-    return text(getWarehouse(code)?.name) || code
+  const linkedRecords = computed(() => LINKS.map(link => ({
+    ...link, codes: parseCodes(record.value?.[link.field] || record.value?.[link.legacyField]),
+    clickable: allowed('read', link.resource)
+  })).filter(link => link.codes.length))
+
+  const progress = computed(() => {
+    const state = record.value?.Progress
+    return { label: progressLabel(state), color: progressColor(state), icon: progressIcon(state) }
   })
 
-  const items = computed(() => {
-    const code = text(purchaseOrder.value?.Code)
-    if (!code) return []
-    return orderItems.items.value
-      .map(asRow)
-      .filter((row) => text(row.PurchaseOrderCode) === code && isActive(row) && text(row.Code))
-  })
-
-  // Receiving rows that still stand — a cancelled inspection posted nothing.
-  const liveReceivingItems = computed(() => {
-    const code = text(purchaseOrder.value?.Code)
-    if (!code) return []
-    const liveCodes = new Set(receivings.items.value
-      .map(asRow)
-      .filter((row) => text(row.PurchaseOrderCode) === code &&
-        isActive(row) &&
-        text(row.Progress).toUpperCase() !== 'CANCELLED')
-      .map((row) => text(row.Code)))
-    return receivingItems.items.value
-      .map(asRow)
-      .filter((row) => liveCodes.has(text(row.POReceivingCode)) && isActive(row))
-  })
-
-  const receivedIndex = computed(() => receivedQtyByPurchaseOrderItem(liveReceivingItems.value, acceptedQty))
-
-  const lines = computed(() => items.value.map((row) => {
-    const label = skuLabelOf(text(row.SKU))
-    const ordered = normalizeNumber(row.OrderedQuantity)
-    const received = receivedIndex.value.get(text(row.Code)) || 0
+  const money = (value, showSymbol = true) => _C(value, showSymbol, record.value?.Currency, record.value?.Currency)
+  const itemRows = computed(() => orderItemsOf(record.value?.Code).map(item => {
+    const tax = item.TaxCode ? getTax(item.TaxCode)?.name || item.TaxCode : ''
+    const qtyLabel = [item.Quantity, item.UOM].filter(value => value != null && value !== '').join(' ')
+    const rate = money(item.Rate, false)
     return {
-      code: text(row.Code),
-      sku: text(row.SKU),
-      primary: label.primary,
-      secondary: text(row.Description) || label.secondary,
-      uom: text(row.UOM) || label.uom,
-      quotedQuantity: normalizeNumber(row.QuotedQuantity),
-      orderedQuantity: ordered,
-      receivedQuantity: received,
-      outstanding: Math.max(0, ordered - received),
-      unitPrice: normalizeNumber(row.UnitPrice),
-      lineTotal: ordered * normalizeNumber(row.UnitPrice),
-      state: lineFulfilmentState(row, received),
-      supplierItemCode: text(row.SupplierItemCode),
-      remarks: text(row.Remarks)
+      code: item.Code, sku: item.SKU, productName: getSku(item.SKU)?.productName || item.SKU,
+      taxMeta: [tax, item.SupplierItemCode].filter(Boolean).join(' · '),
+      description: item.Description, remarks: item.Remarks,
+      qtyRate: `\u2066\u2068${qtyLabel}\u2069 × \u2068${rate}\u2069\u2069`,
+      total: `\u2068${money(lineTotal(item))}\u2069`
     }
   }))
 
-  const totals = computed(() => purchaseOrderTotals(purchaseOrder.value || {}, items.value))
-
-  const fulfilment = computed(() => lines.value.reduce((acc, line) => {
-    acc.ordered += line.orderedQuantity
-    acc.received += line.receivedQuantity
-    acc.outstanding += line.outstanding
-    return acc
-  }, { ordered: 0, received: 0, outstanding: 0 }))
-
-  const receivingRows = computed(() => {
-    const code = text(purchaseOrder.value?.Code)
-    if (!code) return []
-    return receivings.items.value
-      .map(asRow)
-      .filter((row) => text(row.PurchaseOrderCode) === code && isActive(row))
+  const totals = computed(() => {
+    const order = record.value || {}
+    const amounts = TOTALS.map(([label, field]) => ({ label, value: money(order[field]) }))
+    const charges = Object.entries(parseExtraChargesBreakup(order.ExtraChargesBreakup))
+      .filter(([, value]) => value !== 0)
+      .map(([key, value]) => ({ label: chargeLabel(key), value: money(value), part: true }))
+    return [...amounts, ...charges, { label: 'Total', value: money(order.TotalAmount), total: true }]
   })
 
-  const receivable = computed(() => canReceive(purchaseOrder.value))
-  const cancellable = computed(() => canCancel(purchaseOrder.value))
-  const cancelled = computed(() => isCancelled(purchaseOrder.value))
-  const events = computed(() => workflowStamps(purchaseOrder.value))
+  const terms = computed(() => {
+    const labels = new Map(catalogue.value.map(({ column, name }) => [column, name]))
+    return Object.entries(parsePurchaseOrderRequirements(record.value?.Requirements))
+      .filter(([, term]) => term.type === 'fixed' ? term.options.length : term.value != null || term.note)
+      .map(([column, term]) => ({ ...term, column, label: labels.get(column) || humanizeString(column.slice('Requirement'.length)) }))
+  })
 
-  return {
-    purchaseOrder,
-    loading,
-    pending,
-    currency,
-    money,
-    supplierName,
-    warehouseName,
-    lines,
-    totals,
-    fulfilment,
-    receivingRows,
-    receivable,
-    cancellable,
-    cancelled,
-    events,
-    progressLabel,
-    progressColor,
-    progressIcon,
-    lineProgressLabel,
-    lineProgressColor,
-    lineProgressIcon,
-    chargeLabel,
-    formatStampDate
+  const view = {
+    ui, record, header, linkedRecords, progress, itemRows, totals, terms,
+    internalNotes: computed(() => String(record.value?.InternalNotes ?? '')),
+    events: computed(() => workflowStamps(record.value).map(event => ({ ...event, time: toDateTime24(event.at) || event.at }))),
+    pending: computed(() => Boolean(loading?.value || relatedLoading.value)),
+    rowDelay: index => ({ animationDelay: `${index * ui.rowStaggerMs}ms` }),
+    openLink: (link, code) => {
+      if (allowed('read', link.resource)) nav.goTo('view', { scope: 'operation', resourceSlug: link.slug, code })
+    }
   }
+  views.set(resourceRecord, view)
+  return view
 }
