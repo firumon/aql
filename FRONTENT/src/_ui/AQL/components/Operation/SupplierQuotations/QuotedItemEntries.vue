@@ -42,8 +42,16 @@
                   :model-value="line.draft.DeliveryFulfillment" @update:model-value="setLine(line, 'DeliveryFulfillment', $event)" />
               </div>
             </div>
-            <q-input outlined hide-bottom-space label="Supplier Item Code" :model-value="line.draft.SupplierItemCode"
-              @update:model-value="setLine(line, 'SupplierItemCode', $event)" />
+            <div class="row" :class="columnGutterClass">
+              <div class="col-8">
+                <q-input outlined hide-bottom-space label="Supplier Item Code" :model-value="line.draft.SupplierItemCode"
+                  @update:model-value="setLine(line, 'SupplierItemCode', $event)" />
+              </div>
+              <div class="col-4">
+                <q-select outlined clearable emit-value map-options hide-bottom-space label="Tax Code" option-value="code" option-label="name"
+                  :options="taxOptions" :model-value="line.draft.TaxCode || null" @update:model-value="setLine(line, 'TaxCode', $event)" />
+              </div>
+            </div>
             <q-input outlined hide-bottom-space label="Description" type="textarea" rows="2" :model-value="line.draft.Description"
               @update:model-value="setLine(line, 'Description', $event)" />
             <q-input outlined hide-bottom-space label="Remarks" type="textarea" rows="2" :model-value="line.draft.Remarks"
@@ -62,6 +70,6 @@ import { useQuotationCaptureContext } from 'src/_ui/AQL/composables/Operation/Su
 
 defineOptions({ name: 'SupplierQuotationsQuotedItemEntries', inheritAttrs: false })
 const props = defineProps({ step: [Number, String], gutter: String })
-const { ui, visible, gutterClass, lines, itemOptions, setLine, money } = useQuotationCaptureContext(props)
+const { ui, visible, gutterClass, lines, itemOptions, taxOptions, setLine, money } = useQuotationCaptureContext(props)
 const columnGutterClass = computed(() => 'q-col-gutter-x-' + (props.gutter || ui.gutterFallback))
 </script>

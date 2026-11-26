@@ -88,7 +88,9 @@ export function buildQuotationHeaderRecord (form = {}, { items = [], sourceItems
   })
 }
 
-export function buildQuotationItemRecord (item = {}, { sourceItem = {}, saved = null, parentCode = '' } = {}) {
+export function buildQuotationItemRecord (item = {}, {
+  sourceItem = {}, saved = null, parentCode = '', defaultTaxCode = sourceItem.skuRecord?.taxCode ?? ''
+} = {}) {
   const row = resourceRow(ITEMS_RESOURCE, saved, item)
   const quantity = nonNegative(row.Quantity) ? Number(row.Quantity) : row.Quantity
   const sameMinimum = saved?.MOQ === saved?.Quantity || entryNumber(saved?.MOQ) === entryNumber(saved?.Quantity)
@@ -100,6 +102,7 @@ export function buildQuotationItemRecord (item = {}, { sourceItem = {}, saved = 
     ...(parentCode ? { SupplierQuotationCode: parentCode } : {}),
     RFQItemCode: sourceItem.Code, SKU: sourceItem.SKU, UOM: sourceItem.UOM,
     SupplierItemCode: row.SupplierItemCode ?? '',
+    TaxCode: Object.hasOwn(item, 'TaxCode') ? (item.TaxCode ?? '') : (saved ? (saved.TaxCode ?? '') : defaultTaxCode),
     Description: row.Description ?? sourceItem.Description ?? '',
     Quantity: quantity,
     MOQ: nonNegative(moq) ? Number(moq) : moq,

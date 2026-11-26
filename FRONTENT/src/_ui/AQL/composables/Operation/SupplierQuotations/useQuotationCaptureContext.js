@@ -20,7 +20,7 @@ import { fulfillmentMarks } from './useQuotationEvaluationContext'
 const sessions = shallowReactive(new WeakMap())
 const EMPTY = Object.freeze([])
 const MOQ_OVERRIDES = 'QuotationMOQOverrides'
-const CAPTURE_SHEETS = ['RFQs', 'RFQItems', 'RFQSuppliers', 'Suppliers', 'Currencies', 'Procurements', 'SKUs', 'Products']
+const CAPTURE_SHEETS = ['RFQs', 'RFQItems', 'RFQSuppliers', 'Suppliers', 'Currencies', 'Procurements', 'SKUs', 'Products', 'Taxes']
 const TOTALS = [
   ['Subtotal', 'SubtotalAmount'], ['Discount', 'DiscountAmount'], ['Tax', 'TaxAmount'],
   ['Recoverable Tax', 'RecoverableTaxAmount'], ['Extra charges', 'ExtraCharges'], ['Total', 'TotalAmount']
@@ -184,6 +184,7 @@ export function useQuotationCaptureContext (props) {
     rfqs: computed(() => form.value?.activeRfqs.value || EMPTY),
     suppliers: computed(() => form.value?.rfqSuppliers.value || EMPTY),
     lines: computed(() => form.value?.rfqItems.value || EMPTY),
+    taxOptions: computed(() => form.value?.activeTaxGroups.value || EMPTY),
     quoted: computed(() => items.value.filter(isQuotedItem)),
     currencies: currency.activeCurrencies,
     itemOptions: ITEM_FULFILLMENT_OPTIONS,

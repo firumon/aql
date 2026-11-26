@@ -72,7 +72,15 @@ This document describes the procurement-related sheet families used for purchasi
 - Money columns are `Currency`, `SubtotalAmount`, `DiscountAmount`, `TaxAmount`, `RecoverableTaxAmount`, `ExtraCharges`, `ExtraChargesBreakup`, and `TotalAmount`. The charge split is JSON with `freight`, `commission`, `handling`, and `other`. Total is subtotal minus discount, plus tax and extra charges.
 - The remaining columns are `RequirementFulfillment`, `Progress`, `ProgressVerifiedAt`, `ProgressVerifiedBy`, `ProgressVerifiedComment`, `ProgressSelectedAt`, `ProgressSelectedBy`, `ProgressSelectedComment`, `ProgressRejectedAt`, `ProgressRejectedBy`, `ProgressRejectedComment`, `ProgressCancelledAt`, `ProgressCancelledBy`, `ProgressCancelledComment`, `ProgressClosedAt`, `ProgressClosedBy`, `ProgressClosedComment`, `Status`, and `AccessRegion`.
 - `Progress` starts as `RECEIVED`. It allows `RECEIVED`, `VERIFIED`, `SELECTED`, `PO_GENERATED`, `CLOSED`, `REJECTED`, and `CANCELLED`.
-- `SupplierQuotationItems` has 15 columns before audit fields. They are `Code`, `SupplierQuotationCode`, `RFQItemCode`, `SKU`, `SupplierItemCode`, `UOM`, `Description`, `Quantity`, `Rate`, `MOQ`, `QualityFulfillment`, `DeliveryFulfillment`, `Avoided`, `Remarks`, and `Status`. `SupplierItemCode` holds the supplier's own item or part code and can be left blank. Quality uses `LOW`, `SAME`, or `HIGH`. Delivery uses `Yes` or `No`. The line amount is quantity times net rate. The same RFQ item can appear only once per quote.
+- `SupplierQuotationItems` has 16 columns before audit fields. They are `Code`, `SupplierQuotationCode`,
+  `RFQItemCode`, `SKU`, `SupplierItemCode`, `TaxCode`, `UOM`, `Description`, `Quantity`, `Rate`, `MOQ`,
+  `QualityFulfillment`, `DeliveryFulfillment`, `Avoided`, `Remarks`, and `Status`. Quality uses
+  `LOW`, `SAME`, or `HIGH`. Delivery uses `Yes` or `No`. The line amount is quantity times net rate.
+  The same RFQ item can appear only once per quote.
+- `SupplierItemCode` holds the supplier's own item or part code. `TaxCode` links to `Taxes`. Both
+  are optional and appear only on quote Add and Edit. A new line starts with `SKU.TaxCode` when
+  the SKU has one. Clearing it saves a blank. The code serves as a reference. Users enter the quote
+  discount, tax, recoverable tax, and extra charges themselves.
 - `MOQ` is the minimum order quantity. It starts at `0`. `Avoided` starts blank. Its only set value is `Yes`, which marks an item left out during partial selection. Consumers should use items with a blank `Avoided`.
 - Both sheets end with `CreatedAt`, `UpdatedAt`, `Revision`, `CreatedBy`, and `UpdatedBy`.
 

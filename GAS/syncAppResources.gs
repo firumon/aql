@@ -1118,7 +1118,7 @@ function initAppResourcesCodeConfig() {
         RequiredHeaders: 'SupplierQuotationCode,RFQItemCode,SKU,UOM',
         UniqueHeaders: '',
         UniqueCompositeHeaders: 'SupplierQuotationCode+RFQItemCode',
-        DefaultValues: '{"Status":"Active","Quantity":0,"Rate":0,"MOQ":0,"Avoided":""}',
+        DefaultValues: '{"Status":"Active","Quantity":0,"Rate":0,"MOQ":0,"Avoided":"","TaxCode":""}',
         AccessRegionSource: '',
         OwnerUserField: 'CreatedBy',
         AdditionalActions: '',
@@ -1128,6 +1128,7 @@ function initAppResourcesCodeConfig() {
           { header: 'RFQItemCode', label: 'RFQ Item Code', type: 'text' },
           { header: 'SKU', label: 'SKU', type: 'text' },
           { header: 'SupplierItemCode', label: 'Supplier Item Code', type: 'text' },
+          { header: 'TaxCode', label: 'Tax Code', type: 'text' },
           { header: 'UOM', label: 'UOM', type: 'text' },
           { header: 'Description', label: 'Description', type: 'textarea' },
           { header: 'Quantity', label: 'Quantity', type: 'number' },
@@ -1148,7 +1149,8 @@ function initAppResourcesCodeConfig() {
         ListViews: '',
         Relations: JSON.stringify({
           RFQItemCode: CONFIG.OPERATION_SHEETS.RFQ_ITEMS,
-          SKU: { resource: CONFIG.MASTER_SHEETS.SKUS, targetHeader: 'Code', labelHeader: '$product.Name' }
+          SKU: { resource: CONFIG.MASTER_SHEETS.SKUS, targetHeader: 'Code', labelHeader: '$product.Name' },
+          TaxCode: CONFIG.MASTER_SHEETS.TAXES
         }),
         Options: JSON.stringify({
           QualityFulfillment: ['LOW', 'SAME', 'HIGH'],

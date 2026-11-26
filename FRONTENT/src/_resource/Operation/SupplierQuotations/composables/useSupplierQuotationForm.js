@@ -7,6 +7,7 @@ import { useRFQRequirements } from 'src/_resource/Operation/RFQs/composables/use
 import { useProcurementResource } from 'src/_resource/Operation/Procurements/composables/useProcurementResource'
 import { RESOURCE_NAME as PROCUREMENTS } from 'src/_resource/Operation/Procurements/composables/useProcurementPayload'
 import { useSupplierResource } from 'src/_resource/Master/Suppliers/composables/useSupplierResource'
+import { useTaxResource } from 'src/_resource/Master/Taxes/composables/useTaxResource'
 import { RESOURCE_NAME, ITEMS_RESOURCE, useSupplierQuotationResource } from './useSupplierQuotationResource'
 import { isEditable } from './useSupplierQuotationProgress'
 import { isQuotedItem, lineTotal } from './useSupplierQuotationTotals'
@@ -115,6 +116,7 @@ export function useSupplierQuotationForm (record, items, quotation = null) {
   const { activeRfqs, supplierGroups, inputsFor } = formSources()
   const { getSupplierQuotation } = useSupplierQuotationResource()
   const { getSupplier } = useSupplierResource()
+  const { activeTaxGroups } = useTaxResource()
   const original = computed(() => {
     const saved = toValue(quotation)
     return saved?.Code ? getSupplierQuotation(saved.Code) || saved : null
@@ -133,7 +135,7 @@ export function useSupplierQuotationForm (record, items, quotation = null) {
   }))
 
   return {
-    activeRfqs, rfqItems, supplierName,
+    activeRfqs, rfqItems, supplierName, activeTaxGroups,
     rfqSuppliers: computed(() => supplierGroups.value.get(inputs.value.rfq?.Code)?.suppliers || EMPTY),
     activeRequirements: computed(() => inputs.value.requirements),
     refresh: (api, actorName = '') => refreshDraft(api, actorName, original.value),

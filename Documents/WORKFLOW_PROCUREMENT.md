@@ -238,8 +238,10 @@ Quotes start in `RECEIVED`. Only active quotes at that step can be edited. On Ad
   a cross means No, and a warning means Partial or a missing value.
 - **Summary** shows the read-only amounts and total. Recoverable Tax appears after Tax in Summary,
   Review, and the saved quote. The quote total uses the full Tax Amount.
-- **Supplier Item Code** is optional. Enter the supplier's own item or part code above
-  Description when adding or editing a quoted item. The quote keeps the code for purchase order use.
+- **Supplier Item Code** and **Tax Code** are optional. Enter them above Description on Add and Edit.
+  Review, View, and Item Comparison hide both fields. A new line starts with the SKU's tax code
+  if it has one. Clearing the code saves a blank. The tax code is for reference. Users still enter
+  the quote discount, tax, recoverable tax, and extra charges by hand.
 - **MOQ** is the minimum order quantity for a line. The form starts it at the quoted quantity and
   keeps the two in step until you set a different MOQ. MOQ must be a number of zero or more.
   If the quoted quantity is above zero, MOQ cannot be more than that quantity. The form shows
