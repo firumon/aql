@@ -75,7 +75,7 @@ Every `Add.vue` / `Edit.vue` / `View.vue` implements exactly this surface, with 
 | `link` | `q-input type="url"` + link icon/hint | `<a target="_blank" rel="noopener noreferrer">` + `open_in_new` icon |
 | `tel` | `q-input type="tel"` + phone icon | `<a href="tel:…">` + phone icon |
 | `file` | `AqlFileUpload` | `AqlFilePreviewCard` (dense chip when compact) |
-| `textarea` | `q-input type="textarea"` autogrow | multiline text (`white-space: pre-line`) |
+| `textarea` | outlined `q-input type="textarea"` with settings from `config` | multiline text (`white-space: pre-line`) |
 | `status` | `AqlStatusToggle`, or `q-select` when `config.options` exists | coloured `QChip`, map overridable via `config.statusColors` |
 | `select` | `q-select` with `use-input` local filtering | resolved option label |
 | `openselect` | `q-select` with options + "Enter a new value" popup dialog | resolved label, or raw value if outside options |
@@ -85,12 +85,14 @@ Every `Add.vue` / `Edit.vue` / `View.vue` implements exactly this surface, with 
 | `number` | `q-input type="number"` | `toLocaleString` |
 | `currency` | `q-input type="number"` prefixed with dynamic symbol | `_C(value)` |
 | `toggle` | `q-toggle` | outlined `QChip`, positive when true |
-| `toggleitem` | titled row with description and `q-toggle` | titled row with square state chip |
+| `toggleitem` | title and caption on the left, switch on the right, optional default slot below | titled row with square state chip |
 | `plainselect` | `q-btn-toggle` (flat, dense, no-caps, toggle-color="primary") | resolved option label |
 | `menuselect` | `q-btn-dropdown` (flat, dense, no-caps, auto-close) displaying picked label, opening `q-list` menu | resolved option label |
 | `chipselect` | small clickable `q-chip` options with `q-gutter-xs`, filled primary for picked | resolved option label |
 
 `status` picks its control from `config.options`: absent ⇒ classic Active/Inactive column ⇒ `AqlStatusToggle`; present ⇒ `q-select`. This reproduces `mapField`'s two pre-existing status branches without a hardcoded header check in the component.
+
+The `toggleitem` slot adds a gap below the row only when it has content.
 
 ### 15.3.1 Dynamic Option Sources (`field.source`)
 

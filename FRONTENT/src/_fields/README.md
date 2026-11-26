@@ -228,9 +228,10 @@ own type rather than a flag on `toggle`, because it renders a label of its own �
 where a bare `toggle` belongs prints the label twice, once in the row and once beside the
 switch.
 
-**Card-agnostic.** It renders the row and nothing else — no card, no border, no outer
-padding — so it drops into whatever card, dialog or section the caller already has. The
-caller owns the surface; this owns the row.
+**Card-agnostic.** The caller supplies the card, dialog, or section. The field adds no
+card, border, or outer padding. Add and Edit also accept an optional default `<slot>`
+below the toggle row. The slot has a small gap above it when it has content. A missing
+slot or a hidden `v-if` child leaves just the row.
 
 | `config` key | Alias | Meaning |
 |---|---|---|

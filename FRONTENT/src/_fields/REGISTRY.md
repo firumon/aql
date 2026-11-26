@@ -23,7 +23,7 @@ to `text`. Adding the folder and updating this table is one change, never two.
 | `multiselect` | `multi`, `multiselection`, `tags` | `QSelect multiple` — array-valued `modelValue`, a distinct type from `select` (not a flag on it) | Comma-joined label list |
 | `status` | — (also inferred from a header named `status`) | Chip-styled select (`AqlStatusToggle` or `q-select` with `STATUS_OPTIONS`) | Colored status chip |
 | `toggle` | `boolean`, `bool`, `checkbox` (also inferred from a 2-option Yes/No-shaped `options` array) | `q-toggle` switch | On/off chip or icon |
-| `toggleitem` | `toggle-item`, `togglerow`, `toggle-row`, `switchitem`, `switch-item` | Titled toggle ROW — title + description left, `q-toggle` right; renders no card of its own | Same row with a square state chip in place of the switch |
+| `toggleitem` | `toggle-item`, `togglerow`, `toggle-row`, `switchitem`, `switch-item` | Title and caption on the left, switch on the right, optional default slot below | Same row with a square state chip in place of the switch |
 | `tel` | `phone`, `mobile`, `telephone` | `QInput type="tel"` | `tel:` anchor or plain span |
 | `link` | `url`, `uri`, `website`, `hyperlink` | `QInput type="url"` | Anchor, opens external |
 | `file` | `attachment`, `upload`, `image` | File picker / uploader | `AqlFilePreviewCard`, or a dense `attach_file` chip when `compact` |
@@ -57,6 +57,8 @@ row for a choice that needs a sentence of explanation, and it draws its own labe
 it where `toggle` belongs prints the label twice. It renders no card, so it sits inside
 whatever surface the caller owns. `config` keys: `label`/`title`, `caption`/`description`,
 `color`, `disable`; everything else passes through to the `q-toggle`.
+Add and Edit can show an optional default `<slot>` below the row. The gap above the
+slot appears only when the slot has content.
 
 ## Mounting a control by hand
 
