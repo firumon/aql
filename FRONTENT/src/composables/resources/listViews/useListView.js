@@ -61,6 +61,12 @@ export const useListView = () => {
           pipeline.lists.value[0]
         return fallback?.name || ''
       })
+      if (resourceRecord?.activeViewName) {
+        watch([activeName, resourceRecord.resourceName], ([name]) => {
+          resourceRecord.activeViewName.value = name
+        }, { immediate: true })
+        onScopeDispose(() => { resourceRecord.activeViewName.value = '' })
+      }
       const activeList = computed(() => pipeline.lists.value.find(list => list.name === activeName.value) || null)
       const searchTerm = computed(() => String(resourceRecord?.filterTerm?.value || '').trim())
       const searchPage = ref(1)

@@ -1,4 +1,4 @@
-import { ref, computed, unref } from 'vue'
+import { ref, computed, unref, watch } from 'vue'
 import { useAuthStore } from 'src/stores/auth'
 import { useResourceIoStore } from 'src/stores/resourceIo'
 import { useRecord } from './useRecord'
@@ -19,6 +19,8 @@ export function usePageRecord(resourceNameOverride, codeOverride) {
   const { code: routeCode } = useRouteConfig()
 
   const resourceName = computed(() => resolveOverride(resourceNameOverride, routeResourceName.value))
+  const activeViewName = ref('')
+  watch(resourceName, () => { activeViewName.value = '' })
 
   const code = computed(() => resolveOverride(codeOverride, routeCode.value))
 
@@ -106,6 +108,7 @@ export function usePageRecord(resourceNameOverride, codeOverride) {
     childResources,
     childRecordsByResource,
 
-    filterTerm
+    filterTerm,
+    activeViewName
   }
 }

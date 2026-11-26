@@ -364,7 +364,10 @@ the page search term.
 When root `actions` is `false`, it omits the `btn` slot. AppList stays clickable,
 so row clicks still work. Otherwise, it mounts inline `AdditionalActionsButtons`
 in the slot and stops those clicks from reaching the row. A failed active view
-shows an alert. AppList shows its normal loading and empty states. A transition is
+shows an alert. AppList shows its normal loading and empty states. The page uses
+the active view name to keep the list visible even when the page's own resource
+has no rows. This lets a view such as Purchase Orders' Unordered Items show rows
+from another resource. A transition is
 keyed by resource and view.
 
 `21Props` adds view-level AppList settings. `91Content`, `92Meta`, and `93Style`
