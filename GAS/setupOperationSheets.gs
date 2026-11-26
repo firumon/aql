@@ -138,27 +138,45 @@ function setup_getOperationSchemas() {
         },
         {
             resourceName: CONFIG.OPERATION_SHEETS.PURCHASE_ORDERS,
-            headers: ['Code', 'ProcurementCode', 'SupplierQuotationCode', 'SupplierCode', 'PODate', 'ShipToWarehouseCode', 'Progress',
-                      'ProgressSentAt', 'ProgressSentBy', 'ProgressSentComment',
-                      'ProgressAcknowledgedAt', 'ProgressAcknowledgedBy', 'ProgressAcknowledgedComment',
-                      'ProgressAcceptedAt', 'ProgressAcceptedBy', 'ProgressAcceptedComment',
-                      'ProgressCancelledAt', 'ProgressCancelledBy', 'ProgressCancelledComment',
-                      'Currency', 'SubtotalAmount', 'ExtraChargesBreakup', 'TotalAmount', 'Remarks', 'Status', 'AccessRegion'].concat(commonAuditColumns),
+            headers: [
+              'Code', 'SupplierCode', 'ProcurementCodes', 'SupplierQuotationCodes', 'PODate', 'ExpectedDeliveryDate',
+              'ShipToWarehouseCode', 'Username', 'Currency', 'SubtotalAmount', 'DiscountAmount', 'TaxAmount', 'RecoverableTaxAmount',
+              'ExtraCharges', 'ExtraChargesBreakup', 'TotalAmount', 'Requirements', 'Remarks', 'InternalNotes', 'Progress',
+              'ProgressApprovedAt', 'ProgressApprovedBy', 'ProgressSentAt', 'ProgressSentBy',
+              'ProgressAcknowledgedAt', 'ProgressAcknowledgedBy', 'ProgressSupplierConfirmedAt', 'ProgressSupplierConfirmedBy',
+              'ProgressSupplierConfirmedComment', 'ProgressReceivedAt', 'ProgressReceivedBy',
+              'ProgressClosedAt', 'ProgressClosedBy', 'ProgressClosedComment',
+              'ProgressCancelledAt', 'ProgressCancelledBy', 'ProgressCancelledComment', 'Status', 'AccessRegion'
+            ].concat(commonAuditColumns),
             statusDefault: 'Active',
-            defaults: { Status: 'Active', Progress: 'CREATED', Currency: 'AED', SubtotalAmount: 0, TotalAmount: 0, ExtraChargesBreakup: '{"tax":0,"freight":0,"commission":0,"handling":0,"other":0}' },
-            columnWidths: { Code: 150, ProcurementCode: 150, SupplierQuotationCode: 150, SupplierCode: 150, PODate: 130, ShipToWarehouseCode: 140, Progress: 180,
-                            ProgressSentAt: 160, ProgressSentBy: 150, ProgressSentComment: 200,
-                            ProgressAcknowledgedAt: 160, ProgressAcknowledgedBy: 150, ProgressAcknowledgedComment: 200,
-                            ProgressAcceptedAt: 160, ProgressAcceptedBy: 150, ProgressAcceptedComment: 200,
-                            ProgressCancelledAt: 160, ProgressCancelledBy: 150, ProgressCancelledComment: 200,
-                            Currency: 100, SubtotalAmount: 130, ExtraChargesBreakup: 260, TotalAmount: 130, Remarks: 240, Status: 100, AccessRegion: 130 }
+            defaults: {
+              Status: 'Active', Progress: 'CREATED', Currency: 'AED', SubtotalAmount: 0, DiscountAmount: 0, TaxAmount: 0,
+              RecoverableTaxAmount: 0, ExtraCharges: 0, TotalAmount: 0,
+              ExtraChargesBreakup: '{"freight":0,"commission":0,"handling":0,"other":0}', Requirements: '{}'
+            },
+            columnWidths: {
+              Code: 150, SupplierCode: 150, ProcurementCodes: 210, SupplierQuotationCodes: 230, PODate: 130, ExpectedDeliveryDate: 160,
+              ShipToWarehouseCode: 160, Username: 150, Currency: 100, SubtotalAmount: 130, DiscountAmount: 130, TaxAmount: 130,
+              RecoverableTaxAmount: 160, ExtraCharges: 130, ExtraChargesBreakup: 260, TotalAmount: 130, Requirements: 260,
+              Remarks: 240, InternalNotes: 280, Progress: 180, ProgressApprovedAt: 160, ProgressApprovedBy: 150,
+              ProgressSentAt: 160, ProgressSentBy: 150, ProgressAcknowledgedAt: 180, ProgressAcknowledgedBy: 180,
+              ProgressSupplierConfirmedAt: 200, ProgressSupplierConfirmedBy: 200, ProgressSupplierConfirmedComment: 240,
+              ProgressReceivedAt: 160, ProgressReceivedBy: 150, ProgressClosedAt: 160, ProgressClosedBy: 150, ProgressClosedComment: 240,
+              ProgressCancelledAt: 160, ProgressCancelledBy: 150, ProgressCancelledComment: 240, Status: 100, AccessRegion: 130
+            }
         },
         {
             resourceName: CONFIG.OPERATION_SHEETS.PURCHASE_ORDER_ITEMS,
-            headers: ['Code', 'PurchaseOrderCode', 'SupplierQuotationItemCode', 'SKU', 'Description', 'UOM', 'QuotedQuantity', 'OrderedQuantity', 'UnitPrice', 'SupplierItemCode', 'Remarks', 'Status'].concat(commonAuditColumns),
+            headers: [
+              'Code', 'PurchaseOrderCode', 'SupplierQuotationItemCodes', 'SKU', 'UOM', 'SupplierItemCode',
+              'Description', 'Quantity', 'Rate', 'TaxCode', 'Remarks', 'Status'
+            ].concat(commonAuditColumns),
             statusDefault: 'Active',
-            defaults: { Status: 'Active', QuotedQuantity: 0, OrderedQuantity: 0, UnitPrice: 0 },
-            columnWidths: { Code: 150, PurchaseOrderCode: 150, SupplierQuotationItemCode: 150, SKU: 150, Description: 240, UOM: 100, QuotedQuantity: 100, OrderedQuantity: 100, UnitPrice: 100, SupplierItemCode: 150, Remarks: 220, Status: 100 }
+            defaults: { Status: 'Active', Quantity: 0, Rate: 0 },
+            columnWidths: {
+              Code: 150, PurchaseOrderCode: 150, SupplierQuotationItemCodes: 210, SKU: 150, UOM: 100, SupplierItemCode: 150,
+              Description: 240, Quantity: 100, Rate: 100, TaxCode: 120, Remarks: 220, Status: 100
+            }
         },
         {
             resourceName: CONFIG.OPERATION_SHEETS.PO_RECEIVINGS,

@@ -1168,45 +1168,102 @@ function initAppResourcesCodeConfig() {
         CodeSequenceLength: 5,
         LastDataUpdatedAt: 0,
         Audit: 'TRUE',
-        RequiredHeaders: 'ProcurementCode,SupplierQuotationCode,SupplierCode,PODate,ShipToWarehouseCode',
+        RequiredHeaders: 'SupplierCode,ProcurementCodes,SupplierQuotationCodes,PODate,ShipToWarehouseCode,Currency',
         UniqueHeaders: '',
         UniqueCompositeHeaders: '',
-        DefaultValues: '{"Status":"Active","Progress":"CREATED","Currency":"AED","SubtotalAmount":0,"TotalAmount":0,"ExtraChargesBreakup":"{\\"tax\\":0,\\"freight\\":0,\\"commission\\":0,\\"handling\\":0,\\"other\\":0}"}',
-        AccessRegionSource: '{"subject":[{"column":"ShipToWarehouseCode","resource":"Warehouses","empty":"next","fail":"user"},{"column":"SupplierQuotationCode","resource":"SupplierQuotations","empty":"next","fail":"user"},{"column":"ProcurementCode","resource":"Procurements","empty":"next","fail":"user"},{"user":true}]}',
+        DefaultValues: JSON.stringify({
+            Status: 'Active', Progress: 'CREATED', Currency: 'AED', SubtotalAmount: 0, DiscountAmount: 0, TaxAmount: 0,
+            RecoverableTaxAmount: 0, ExtraCharges: 0, TotalAmount: 0,
+            ExtraChargesBreakup: '{"freight":0,"commission":0,"handling":0,"other":0}', Requirements: '{}'
+        }),
+        AccessRegionSource: '{"subject":[{"column":"ShipToWarehouseCode","resource":"Warehouses","empty":"next","fail":"user"},{"user":true}]}',
         OwnerUserField: 'CreatedBy',
         AdditionalActions: JSON.stringify([
-            {"action":"Send","label":"Send","icon":"send","color":"primary","kind":"mutate","confirm":false,"column":"Progress","columnValue":"SENT","columnValueOptions":[],"fields":[{"name":"Comment","label":"Comment","type":"textarea","required":false}],"visibleWhen":{"column":"Progress","op":"eq","value":"CREATED"}},
-            {"action":"Acknowledge","label":"Acknowledge","icon":"done","color":"info","kind":"mutate","confirm":false,"column":"Progress","columnValue":"ACKNOWLEDGED","columnValueOptions":[],"fields":[{"name":"Comment","label":"Comment","type":"textarea","required":false}],"visibleWhen":{"column":"Progress","op":"eq","value":"SENT"}},
-            {"action":"Accept","label":"Accept","icon":"check_circle","color":"positive","kind":"mutate","confirm":false,"column":"Progress","columnValue":"ACCEPTED","columnValueOptions":[],"fields":[{"name":"Comment","label":"Comment","type":"textarea","required":false}],"visibleWhen":{"column":"Progress","op":"eq","value":"ACKNOWLEDGED"}},
-            {"action":"Cancel","label":"Cancel","icon":"cancel","color":"negative","kind":"navigate","confirm":false,"column":"Progress","columnValue":"CANCELLED","columnValueOptions":[],"fields":[{"name":"Comment","label":"Cancel Comment","type":"textarea","required":true}],"navigate":{"target":"record","pageSlug":"cancel-order"},"visibleWhen":{"column":"Progress","op":"in","value":["CREATED","SENT","ACKNOWLEDGED"]}}
+            {
+              action: 'Approve', label: 'Approve', icon: 'verified', color: 'positive', subtitle: '{$supplier.Name} • {Code}',
+              kind: 'mutate', confirm: false,
+              column: 'Progress', columnValue: 'APPROVED', columnValueOptions: [],
+              fields: [{ name: 'InternalNote', label: 'Internal Note', type: 'textarea', required: false }],
+              visibleWhen: { column: 'Progress', op: 'eq', value: 'CREATED' }
+            },
+            {
+              action: 'Send', label: 'Send to Supplier', icon: 'send', color: 'primary', subtitle: '{$supplier.Name} • {Code}',
+              kind: 'mutate', confirm: true,
+              column: 'Progress', columnValue: 'SENT', columnValueOptions: [], fields: [],
+              visibleWhen: { column: 'Progress', op: 'eq', value: 'APPROVED' }
+            },
+            {
+              action: 'Acknowledge', label: 'Mark Acknowledged', icon: 'done', color: 'info', subtitle: '{$supplier.Name} • {Code}',
+              kind: 'mutate', confirm: true,
+              column: 'Progress', columnValue: 'ACKNOWLEDGED', columnValueOptions: [], fields: [],
+              visibleWhen: { column: 'Progress', op: 'eq', value: 'SENT' }
+            },
+            {
+              action: 'SupplierConfirm', label: 'Supplier Confirmed', icon: 'thumb_up', color: 'teal',
+              subtitle: '{$supplier.Name} • {Code}', kind: 'mutate', confirm: false,
+              column: 'Progress', columnValue: 'SUPPLIER_CONFIRMED', columnValueOptions: [],
+              fields: [{ name: 'Comment', label: 'Supplier Confirmation Note', type: 'textarea', required: false }],
+              visibleWhen: { column: 'Progress', op: 'eq', value: 'ACKNOWLEDGED' }
+            },
+            {
+              action: 'Close', label: 'Close Order', icon: 'lock', color: 'grey-7', subtitle: '{$supplier.Name} • {Code}',
+              kind: 'mutate', confirm: false,
+              column: 'Progress', columnValue: 'CLOSED', columnValueOptions: [],
+              fields: [{ name: 'Comment', label: 'Closing Remarks', type: 'textarea', required: false }],
+              visibleWhen: { column: 'Progress', op: 'in', value: ['SUPPLIER_CONFIRMED', 'RECEIVED'] }
+            },
+            {
+              action: 'Cancel', label: 'Cancel Order', icon: 'cancel', color: 'negative', subtitle: '{$supplier.Name} • {Code}',
+              kind: 'mutate', confirm: false,
+              column: 'Progress', columnValue: 'CANCELLED', columnValueOptions: [],
+              fields: [
+                { name: 'Comment', label: 'Cancellation Reason', type: 'textarea', required: true },
+                { name: 'InternalNote', label: 'Internal Note', type: 'textarea', required: false }
+              ],
+              visibleWhen: { column: 'Progress', op: 'in', value: ['CREATED', 'APPROVED', 'SENT', 'ACKNOWLEDGED'] }
+            }
         ]),
         Menu: JSON.stringify([
             {"group":["Purchase"],"order":6,"label":"Purchase Orders","icon":"receipt_long","route":"/operation/purchase-orders","pageTitle":"Purchase Orders","pageDescription":"Manage purchase orders","show":true,"menuAccess":{"require":"canWrite"}}
         ]),
         UIFields: JSON.stringify([
-            { header: 'ProcurementCode', label: 'Procurement Code', type: 'text' },
-            { header: 'SupplierQuotationCode', label: 'Supplier Quotation Code', type: 'text' },
+            { header: 'Code', label: 'Code', type: 'text' },
             { header: 'SupplierCode', label: 'Supplier Code', type: 'text' },
+            { header: 'ProcurementCodes', label: 'Procurement Codes', type: 'text' },
+            { header: 'SupplierQuotationCodes', label: 'Supplier Quotation Codes', type: 'text' },
             { header: 'PODate', label: 'PO Date', type: 'date' },
+            { header: 'ExpectedDeliveryDate', label: 'Expected Delivery Date', type: 'date' },
             { header: 'ShipToWarehouseCode', label: 'Ship To Warehouse Code', type: 'text' },
+            { header: 'Username', label: 'User Name', type: 'text' },
+            { header: 'Currency', label: 'Currency', type: 'select' },
+            { header: 'SubtotalAmount', label: 'Subtotal Amount', type: 'currency' },
+            { header: 'DiscountAmount', label: 'Discount Amount', type: 'currency' },
+            { header: 'TaxAmount', label: 'Tax Amount', type: 'currency' },
+            { header: 'RecoverableTaxAmount', label: 'Recoverable Tax Amount', type: 'currency' },
+            { header: 'ExtraCharges', label: 'Extra Charges', type: 'currency' },
+            { header: 'ExtraChargesBreakup', label: 'Extra Charges Breakup', type: 'textarea' },
+            { header: 'TotalAmount', label: 'Total Amount', type: 'currency' },
+            { header: 'Requirements', label: 'Requirements', type: 'textarea' },
+            { header: 'Remarks', label: 'Remarks', type: 'textarea' },
+            { header: 'InternalNotes', label: 'Internal Notes', type: 'textarea' },
             { header: 'Progress', label: 'Progress', type: 'status' },
+            { header: 'ProgressApprovedAt', label: 'Approved At', type: 'datetime' },
+            { header: 'ProgressApprovedBy', label: 'Approved By', type: 'text' },
             { header: 'ProgressSentAt', label: 'Sent At', type: 'datetime' },
             { header: 'ProgressSentBy', label: 'Sent By', type: 'text' },
-            { header: 'ProgressSentComment', label: 'Sent Comment', type: 'textarea' },
             { header: 'ProgressAcknowledgedAt', label: 'Acknowledged At', type: 'datetime' },
             { header: 'ProgressAcknowledgedBy', label: 'Acknowledged By', type: 'text' },
-            { header: 'ProgressAcknowledgedComment', label: 'Acknowledged Comment', type: 'textarea' },
-            { header: 'ProgressAcceptedAt', label: 'Accepted At', type: 'datetime' },
-            { header: 'ProgressAcceptedBy', label: 'Accepted By', type: 'text' },
-            { header: 'ProgressAcceptedComment', label: 'Accepted Comment', type: 'textarea' },
+            { header: 'ProgressSupplierConfirmedAt', label: 'Supplier Confirmed At', type: 'datetime' },
+            { header: 'ProgressSupplierConfirmedBy', label: 'Supplier Confirmed By', type: 'text' },
+            { header: 'ProgressSupplierConfirmedComment', label: 'Supplier Confirmation Note', type: 'textarea' },
+            { header: 'ProgressReceivedAt', label: 'Received At', type: 'datetime' },
+            { header: 'ProgressReceivedBy', label: 'Received By', type: 'text' },
+            { header: 'ProgressClosedAt', label: 'Closed At', type: 'datetime' },
+            { header: 'ProgressClosedBy', label: 'Closed By', type: 'text' },
+            { header: 'ProgressClosedComment', label: 'Closing Remarks', type: 'textarea' },
             { header: 'ProgressCancelledAt', label: 'Cancelled At', type: 'datetime' },
             { header: 'ProgressCancelledBy', label: 'Cancelled By', type: 'text' },
             { header: 'ProgressCancelledComment', label: 'Cancelled Comment', type: 'textarea' },
-            { header: 'Currency', label: 'Currency', type: 'select' },
-            { header: 'SubtotalAmount', label: 'Subtotal Amount', type: 'currency' },
-            { header: 'ExtraChargesBreakup', label: 'Extra Charges Breakup', type: 'textarea' },
-            { header: 'TotalAmount', label: 'Total Amount', type: 'currency' },
-            { header: 'Remarks', label: 'Remarks', type: 'textarea' },
             { header: 'Status', label: 'Status', type: 'status' },
             { header: 'AccessRegion', label: 'Access Region', type: 'text' }
         ]),
@@ -1217,18 +1274,89 @@ function initAppResourcesCodeConfig() {
         Reports: '',
         CustomUIName: '',
         ListViews: JSON.stringify([
-            {"name":"Open","label":"Open Orders","icon":"receipt_long","permission":"any,send,acknowledge,accept,cancel","item":{"layout":"caption,label,caption","labels":["{Code}"],"metaLabel":"{Progress}","captions":["{PODate}","Supplier: {SupplierCode}"],"metaCaption":"To: {ShipToWarehouseCode}","metaColor":{"column":"Progress","default":"grey-6","map":{"DRAFT":"grey-7","CREATED":"blue-grey","SENT":"primary","ACKNOWLEDGED":"info","ACCEPTED":"teal","PO_ISSUED":"purple","GOODS_RECEIVING":"orange","GRN_GENERATED":"deep-purple","COMPLETED":"positive","CLOSED":"grey-7","CANCELLED":"negative"}}}},
-            {"name":"Receiving","label":"Goods Receiving","icon":"inventory_2","color":"orange","permission":"accept","item":{"layout":"caption,label,caption","labels":["{Code}"],"metaLabel":"{Progress}","captions":["{PODate}","Supplier: {SupplierCode}"],"metaCaption":"To: {ShipToWarehouseCode}","metaColor":{"column":"Progress","default":"grey-6","map":{"DRAFT":"grey-7","CREATED":"blue-grey","SENT":"primary","ACKNOWLEDGED":"info","ACCEPTED":"teal","PO_ISSUED":"purple","GOODS_RECEIVING":"orange","GRN_GENERATED":"deep-purple","COMPLETED":"positive","CLOSED":"grey-7","CANCELLED":"negative"}}}},
-            {"name":"Completed","icon":"task_alt","color":"positive","item":{"layout":"caption,label,caption","labels":["{Code}"],"metaLabel":"{Progress}","captions":["{PODate}","Supplier: {SupplierCode}"],"metaCaption":"To: {ShipToWarehouseCode}","metaColor":{"column":"Progress","default":"grey-6","map":{"DRAFT":"grey-7","CREATED":"blue-grey","SENT":"primary","ACKNOWLEDGED":"info","ACCEPTED":"teal","PO_ISSUED":"purple","GOODS_RECEIVING":"orange","GRN_GENERATED":"deep-purple","COMPLETED":"positive","CLOSED":"grey-7","CANCELLED":"negative"}}}},
-            {"name":"Cancelled","icon":"block","color":"negative","item":{"layout":"caption,label,caption","labels":["{Code}"],"captions":["{PODate}","Supplier: {SupplierCode}"],"metaChip":"To: {ShipToWarehouseCode}","chipColor":"negative"}}
+            {
+              name: 'OpenOrders', label: 'Open Orders', default: true, icon: 'receipt_long', actions: false,
+              item: {
+                layout: 'caption,label', labels: ['{$supplier.Name}'], captions: ['{Code} | {displayPODate}'],
+                metaLabel: '{displayProgressLabel}', metaCaption: '{displayOrderTotal}', metaColor: 'displayProgressColor'
+              }
+            },
+            {
+              name: 'PendingApproval', label: 'Pending Approval', icon: 'pending_actions', color: 'warning',
+              permission: 'any,approve,cancel', actions: false,
+              item: {
+                layout: 'caption,label', labels: ['{$supplier.Name}'], captions: ['{Code} | {displayPODate}'],
+                metaChip: '{displayOrderTotal}', chipColor: 'warning', chipOutline: true
+              }
+            },
+            {
+              name: 'ReadyToSend', label: 'Ready to Send', icon: 'send', color: 'positive',
+              permission: 'any,send,cancel', actions: false,
+              item: {
+                layout: 'caption,label', labels: ['{$supplier.Name}'], captions: ['{Code} | {displayPODate}'],
+                metaChip: '{displayOrderTotal}', chipColor: 'positive', chipOutline: true
+              }
+            },
+            {
+              name: 'AwaitingItems', label: 'Awaiting Items', icon: 'inventory_2', color: 'orange', actions: false,
+              item: {
+                layout: 'caption,label', labels: ['{$supplier.Name}'], captions: ['{Code} | {displayPODate}'],
+                metaLabel: '{displayProgressLabel}', metaCaption: '{displayOrderTotal}', metaColor: 'displayProgressColor'
+              }
+            },
+            {
+              name: 'DueIn7Days', label: 'Due in 7 days', icon: 'schedule', color: 'warning', actions: false,
+              item: {
+                layout: 'caption,label,caption',
+                labels: ['{$supplier.Name}'],
+                captions: ['{Code} | {displayPODate}', '{displayProgressLabel}'],
+                metaLabel: '{displayDueLabel}',
+                metaCaption: '{displayOrderTotal}',
+                metaColor: 'displayDueColor'
+              }
+            },
+            {
+              name: 'Done', color: 'grey-7', actions: false,
+              item: {
+                layout: 'caption,label,caption', labels: ['{$supplier.Name}'],
+                captions: ['{Code} | {displayPODate}', '{displaySettledBy} | {displaySettledDate}'],
+                metaLayout: 'label,caption', metaLabel: '{displayProgressLabel}', metaCaption: '{displaySettledComment}',
+                metaColor: { column: 'Progress', default: 'grey-7', map: { CLOSED: 'positive', CANCELLED: 'negative' } }
+              }
+            },
+            {
+              name: 'UnorderedItems', label: 'Unordered Items', color: 'negative',
+              target: false, props: { clickable: false }, actions: false,
+              item: {
+                layout: 'caption,label,caption', captions: ['{SupplierQuotationCode}', '{$supplier.Name}'],
+                labels: ['{displayItemName}'], metaChip: '{displayQuotedQty}', chipColor: 'negative', chipOutline: true
+              }
+            },
+            {
+              name: 'QtyDiscrepancy', label: 'Qty Discrepancy', color: 'orange',
+              target: false, props: { clickable: false }, actions: false,
+              item: {
+                layout: 'caption,label,caption', captions: ['{PurchaseOrderCode}', '{$supplier.Name}'],
+                labels: ['{displayItemName}'], metaChip: '{displayQtyRatio}', chipColor: 'orange', chipOutline: true
+              }
+            }
         ]),
         Relations: JSON.stringify({
             SupplierCode: CONFIG.MASTER_SHEETS.SUPPLIERS,
             ShipToWarehouseCode: CONFIG.MASTER_SHEETS.WAREHOUSES,
             Currency: CONFIG.MASTER_SHEETS.CURRENCIES
         }),
+        Settings: JSON.stringify([{
+            name: 'PORequirements', type: 'textarea', detail: 'Available purchase order requirement names from the shared procurement catalogue.',
+            value: JSON.stringify([
+                'Price', 'Packaging', 'Payment terms', 'Credit period', 'Shipping terms', 'Lead time',
+                'Quotation validity', 'Number of shipments', 'Charges', 'Refundable tax amount',
+                'Item availability', 'Partial order acceptance', 'Quality'
+            ])
+        }]),
         Options: JSON.stringify({
-            Progress: ['CREATED', 'SENT', 'ACKNOWLEDGED', 'ACCEPTED', 'CANCELLED', 'CLOSED']
+            Progress: ['CREATED', 'APPROVED', 'SENT', 'ACKNOWLEDGED', 'SUPPLIER_CONFIRMED', 'RECEIVED', 'CLOSED', 'CANCELLED'],
+            ExtraChargeType: ['freight', 'commission', 'handling', 'other']
         })
     },
     {
@@ -1241,24 +1369,25 @@ function initAppResourcesCodeConfig() {
         CodeSequenceLength: 6,
         LastDataUpdatedAt: 0,
         Audit: 'TRUE',
-        RequiredHeaders: 'PurchaseOrderCode,SupplierQuotationItemCode,SKU,OrderedQuantity',
+        RequiredHeaders: 'PurchaseOrderCode,SupplierQuotationItemCodes,SKU,Quantity',
         UniqueHeaders: '',
-        UniqueCompositeHeaders: 'PurchaseOrderCode+SupplierQuotationItemCode',
-        DefaultValues: '{"Status":"Active"}',
+        UniqueCompositeHeaders: '',
+        DefaultValues: '{"Status":"Active","Quantity":0,"Rate":0}',
         AccessRegionSource: '',
         OwnerUserField: 'CreatedBy',
         AdditionalActions: '',
         Menu: JSON.stringify([]),
         UIFields: JSON.stringify([
+            { header: 'Code', label: 'Code', type: 'text' },
             { header: 'PurchaseOrderCode', label: 'Purchase Order Code', type: 'text' },
-            { header: 'SupplierQuotationItemCode', label: 'Supplier Quotation Item Code', type: 'text' },
+            { header: 'SupplierQuotationItemCodes', label: 'Supplier Quotation Item Codes', type: 'text' },
             { header: 'SKU', label: 'SKU', type: 'text' },
-            { header: 'Description', label: 'Description', type: 'textarea' },
             { header: 'UOM', label: 'Unit of Measure', type: 'text' },
-            { header: 'QuotedQuantity', label: 'Quoted Quantity', type: 'number' },
-            { header: 'OrderedQuantity', label: 'Ordered Quantity', type: 'number' },
-            { header: 'UnitPrice', label: 'Unit Price', type: 'currency' },
             { header: 'SupplierItemCode', label: 'Supplier Item Code', type: 'text' },
+            { header: 'Description', label: 'Description', type: 'textarea' },
+            { header: 'Quantity', label: 'Quantity', type: 'number' },
+            { header: 'Rate', label: 'Rate', type: 'currency' },
+            { header: 'TaxCode', label: 'Tax Code', type: 'text' },
             { header: 'Remarks', label: 'Remarks', type: 'textarea' },
             { header: 'Status', label: 'Status', type: 'status' }
         ]),
@@ -1271,7 +1400,8 @@ function initAppResourcesCodeConfig() {
         ListViews: '',
         Relations: JSON.stringify({
             SKU: { resource: CONFIG.MASTER_SHEETS.SKUS, targetHeader: 'Code', labelHeader: '$product.Name' },
-            UOM: CONFIG.MASTER_SHEETS.UOMS
+            UOM: CONFIG.MASTER_SHEETS.UOMS,
+            TaxCode: CONFIG.MASTER_SHEETS.TAXES
         })
     },
     {

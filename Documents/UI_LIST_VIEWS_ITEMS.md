@@ -61,9 +61,8 @@ Row filtering and sorting stay in each resource's existing `Data/useList.js`.
 
 ### Other purchase list seed settings
 
-Procurements, PurchaseOrders, and POReceivings also have `item`
-settings for all 11 named views in `GAS/syncAppResources.gs`. They use existing source
-fields only. Code is the main label. The captions show their existing dates, users,
+Procurements and POReceivings also have `item` settings in `GAS/syncAppResources.gs`.
+They use existing source fields only. Code is the main label. The captions show their existing dates, users,
 linked document codes, suppliers, or receiving details. A single side value uses a chip.
 A progress label is shown only when the view can hold more than one progress value.
 Raw Progress maps supply colors where one view has several states.
@@ -98,6 +97,26 @@ and Quality. The quoted total appears only when Item and Quantity both have Yes.
 The three item views use `target: false` and `props: { clickable: false }`.
 Their rows stay on the list when clicked.
 
+### Purchase Orders seed settings
+
+All eight views set `actions: false`. The PO list source owns the row rules and sort order.
+The first six views show the supplier name and the order code with the order date.
+
+| View key | Tab | Rows and extra display |
+|---|---|---|
+| `OpenOrders` | Open Orders | Default tab. Active orders from `CREATED` through `RECEIVED`. Shows progress with its color and the order total. |
+| `PendingApproval` | Pending Approval | Active `CREATED` orders. Access is `any,approve,cancel`. Shows the order total in an outlined chip. |
+| `ReadyToSend` | Ready to Send | Active `APPROVED` orders. Access is `any,send,cancel`. Shows the order total in an outlined chip. |
+| `AwaitingItems` | Awaiting Items | Active `SENT`, `ACKNOWLEDGED`, and `SUPPLIER_CONFIRMED` orders. Shows progress with its color and the order total. |
+| `DueIn7Days` | Due in 7 days | Active open orders due by today plus seven days, including overdue orders. Shows progress below the supplier name. On the right, the colored due or overdue label sits above the order total. There is no chip. |
+| `Done` | Done | Active `CLOSED` and `CANCELLED` orders, newest settled first. Shows who settled the order and when, then progress above the comment on the right. Closed is positive. Cancelled is negative. |
+| `UnorderedItems` | Unordered Items | Accepted quote lines with no `Avoided` mark that are missing from active open orders. Shows quote code, item name, supplier name, and the quoted quantity in an outlined chip. |
+| `QtyDiscrepancy` | Qty Discrepancy | Active open order lines with different ordered and quoted quantities. Shows order code, item name, supplier name, and ordered / quoted quantity with the unit in an outlined chip. |
+
+Pending Approval and Ready to Send skip the progress label because each has one
+progress value. Both alert views set `target: false` and `props: { clickable: false }`.
+The alert rows show the linked supplier name through `$supplier.Name`.
+
 ### Progress shown by the list name
 
 The seeds leave out a row progress chip or label when the source rule fixes that
@@ -107,9 +126,8 @@ and Cancelled. The two Awaiting Outlet Returns lists also leave out their fixed
 Awaiting Credit and Awaiting Stock chips, which repeat the list purpose.
 
 Mixed-progress lists keep their progress text. These include Recent lists,
-Procurements InFlight, Outlet Restocks PendingCompletion, and Purchase Orders Open,
-Receiving, and Completed. Purchase Orders Completed includes GRN_GENERATED,
-COMPLETED, and CLOSED. Its name alone does not tell the row's exact progress.
+Procurements InFlight, Outlet Restocks PendingCompletion, and the Purchase Orders
+Open Orders, Awaiting Items, Due in 7 days, and Done lists.
 
 Age, delay, due-date, and amount chips stay. These are sheet display choices; the
 engine does not hide a progress value on its own. Existing filled sheet cells need

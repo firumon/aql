@@ -98,9 +98,56 @@ This document describes the procurement-related sheet families used for purchasi
 See [the procurement workflow](WORKFLOW_PROCUREMENT.md#supplier-quotations) for supplier replies, decline reasons, progress, and evaluation.
 
 ## Purchase Order
-- **Header Sheet**: `PurchaseOrders` stores `Code`, `ProcurementCode`, `SupplierQuotationCode`, `SupplierCode`, `PODate`, `ShipToWarehouseCode`, `Progress`, progress tracking triplets for `Sent`, `Acknowledged`, `Accepted`, and `Cancelled`, then `Currency`, `SubtotalAmount`, `ExtraChargesBreakup`, `TotalAmount`, `Remarks`, `Status`, `AccessRegion`, audit columns.
-- **Item Sheet**: `PurchaseOrderItems` stores `Code`, `PurchaseOrderCode`, `SupplierQuotationItemCode`, `SKU`, `Description`, `UOM`, `QuotedQuantity`, `OrderedQuantity`, `UnitPrice`, `SupplierItemCode`, `Remarks`, `Status`, audit columns.
-- **Purchase Order Features**: Remaining quantities compute in frontend from `SupplierQuotationItems.Quantity - SUM(PurchaseOrderItems.OrderedQuantity)`. Closed POs consume ordered quantity, Cancelled do not. Generates via standard generic APIs. Progress is tracked via `AdditionalActions`. Creating a PO updates the source quotation to `ACCEPTED` and can close the source RFQ through confirmation when RFQ quantities are fully covered. Confirmed RFQ close records `ProgressClosedComment` as `<user_name>/system: "Complete purchase order created, hence closing RFQ"` with action audit fields. Cancelling a PO marks matching `RFQSuppliers` as `CANCELLED`; if no other active non-cancelled PO exists for a `PO_ISSUED` procurement, the procurement returns to `QUOTATIONS_RECEIVED`. If the RFQ was `CLOSED`, it returns to `SENT` and clears `ProgressClosedComment`.
+
+- `PurchaseOrders` has 39 columns before audit fields. Links and dates are `Code`, `SupplierCode`,
+  `ProcurementCodes`, `SupplierQuotationCodes`, `PODate`, `ExpectedDeliveryDate`, `ShipToWarehouseCode`,
+  and `Username`. The two plural code fields store comma-separated lists. The ship-to warehouse
+  sets `AccessRegion`, with the user as the fallback.
+- Money fields are `Currency`, `SubtotalAmount`, `DiscountAmount`, `TaxAmount`, `RecoverableTaxAmount`,
+  `ExtraCharges`, `ExtraChargesBreakup`, and `TotalAmount`. Currency starts as `AED`. Amounts start
+  at zero. The charge split has four keys: `freight`, `commission`, `handling`, and `other`.
+- `Requirements` is a JSON object for agreed terms. It starts as `{}`. `Settings.PORequirements`
+  lists all 13 names from the shared [procurement requirements catalogue](../FRONTENT/src/_resource/Operation/Procurements/composables/useProcurementRequirements.js).
+  `Remarks` holds order remarks. `InternalNotes` holds the team’s own notes.
+- The other header fields are `Progress`, `Status`, `AccessRegion`, and the progress stamps.
+  The Approved, Sent, Acknowledged, Supplier Confirmed, Received, Closed, and Cancelled steps
+  each have `At` and `By` fields. Supplier Confirmed, Closed, and Cancelled also have `Comment`
+  fields. Progress starts as `CREATED`.
+- `PurchaseOrderItems` has 12 columns before audit fields. They are `Code`, `PurchaseOrderCode`,
+  `SupplierQuotationItemCodes`, `SKU`, `UOM`, `SupplierItemCode`, `Description`, `Quantity`, `Rate`,
+  `TaxCode`, `Remarks`, and `Status`. `SupplierQuotationItemCodes` holds the source
+  `SupplierQuotationItems.Code` values as a comma-separated list (CSV). The required fields are
+  `PurchaseOrderCode`, `SupplierQuotationItemCodes`, `SKU`, and `Quantity`.
+- `UniqueCompositeHeaders` is empty. The same SKU can be on separate lines when the rate,
+  tax code, or supplier item code differs. Quantity and Rate start at zero.
+- In the PO rebuild, the line starts with the quote item's `TaxCode`. It uses `SKU.TaxCode` if
+  the quote field is blank. Users can change or clear this link to `Taxes`. It is for reference.
+  Users edit the PO header's `DiscountAmount`, `TaxAmount`, `RecoverableTaxAmount`, and
+  `ExtraChargesBreakup` directly.
+- Both sheets start with `Status` set to `Active` and end with `CreatedAt`, `UpdatedAt`,
+  `Revision`, `CreatedBy`, and `UpdatedBy`.
+
+The `PurchaseOrders.ListViews` seed has eight views. All eight turn off row actions.
+
+| View key | Rows |
+|---|---|
+| `OpenOrders` | Default tab. Active orders from `CREATED` through `RECEIVED`. |
+| `PendingApproval` | Active `CREATED` orders. Needs approve or cancel access. |
+| `ReadyToSend` | Active `APPROVED` orders. Needs send or cancel access. |
+| `AwaitingItems` | Active `SENT`, `ACKNOWLEDGED`, and `SUPPLIER_CONFIRMED` orders. |
+| `DueIn7Days` | Active open orders due within seven days, including overdue orders. |
+| `Done` | Active `CLOSED` and `CANCELLED` orders, newest settled first. |
+| `UnorderedItems` | Read-only alert for accepted quote items missing from active open orders. |
+| `QtyDiscrepancy` | Read-only alert for active open order lines with different ordered and quoted quantities. |
+
+See [Purchase Orders seed settings](UI_LIST_VIEWS_ITEMS.md#purchase-orders-seed-settings)
+for what each row shows.
+
+On existing resource rows, **Sync APP.Resources from Code** keeps filled cells for `AccessRegionSource`,
+`Settings`, `Options`, and `ListViews`. Those cells need their own update when applying this setup.
+
+See [the purchase order workflow](WORKFLOW_PROCUREMENT.md#33-purchase-order-module-purchaseorders)
+for order rules, notes, cancellations, and the receiving handoff.
 
 ## PO Receiving And Goods Receipts
 - **PO Receiving Header**: `POReceivings` stores `Code`, `ProcurementCode`, `PurchaseOrderCode`, inspection metadata, `Progress` (`DRAFT`, `CONFIRMED`, `GRN_GENERATED`, `CANCELLED`), action audit triplets for confirmation/cancellation/GRN generation, remarks, status, region, and audit columns.
