@@ -1,14 +1,10 @@
-// Three steps: pick the quotation, set the quantities, then delivery, charges and check.
+import {
+  mountPurchaseOrderForm, purchaseOrderWizard
+} from 'src/_ui/AQL/composables/Operation/PurchaseOrders/usePurchaseOrderFormContext'
+
 export default {
+  ...purchaseOrderWizard,
   sections: ['PageHeader'],
-  contents: ['SelectQuotation', 'OrderLines', 'OrderReview'],
-
-  PropsPageHeader: {
-    title: 'Create Purchase Order',
-    reload: false
-  },
-
-  PropsSelectQuotation: { step: 1 },
-  PropsOrderLines: { step: 2 },
-  PropsOrderReview: { step: 3 }
+  PropsPageHeader: { title: 'Create Purchase Order', reload: false },
+  ready: context => mountPurchaseOrderForm(context)
 }

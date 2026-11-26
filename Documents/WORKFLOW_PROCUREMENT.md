@@ -169,8 +169,8 @@ changes alone do not change live sheets or saved access rules.
 | `RFQs` | Request for Quotation and item lines sent to suppliers | `Progress` (`DRAFT`, `ASSIGNED`, `SENT`, `CLOSED`, `CANCELLED`) |
 | `RFQItems` | Requested SKU and quantity lines for an RFQ | `RFQCode`, `SKU`, `Quantity`, `Allocations` |
 | `SupplierQuotations` | Captured supplier pricing responses | `Progress` (`RECEIVED`, `VERIFIED`, `SELECTED`, `PO_GENERATED`, `CLOSED`, `REJECTED`, `CANCELLED`) |
-| `PurchaseOrders` | Official purchase order contracts issued to suppliers | `Progress` (`DRAFT`, `PO_ISSUED`, `GOODS_RECEIVING`, `GRN_GENERATED`, `COMPLETED`, `CANCELLED`) |
-| `PurchaseOrderItems` | Line items under a Purchase Order | `ItemCode`, `OrderedQty`, `UnitPrice` |
+| `PurchaseOrders` | Orders for one supplier and currency. Each can link to several procurements and quotes. | `ProcurementCodes`, `SupplierQuotationCodes`, `Requirements`, `InternalNotes`, `Progress` |
+| `PurchaseOrderItems` | Ordered lines linked to their source quote items. | `SupplierQuotationItemCodes` (CSV), `SKU`, `SupplierItemCode`, `Quantity`, `Rate`, `TaxCode` |
 | `POReceivings` | Editable inspection layer before GRN finalization | `Progress` (`DRAFT`, `CONFIRMED`, `GRN_GENERATED`, `CANCELLED`) |
 | `POReceivingItems` | Inspection counts (received, damaged, rejected, short) | `ReceivedQty`, `DamagedQty`, `RejectedQty` |
 | `GoodsReceipts` | Finalized read-only Goods Receipt Notes (GRN) | `Status` (`Active`, `Inactive`) |
@@ -250,8 +250,8 @@ Quotes start in `RECEIVED`. Only active quotes at that step can be edited. On Ad
   when **Partial Quoting** is **Yes**. When you submit, items left out get `Avoided = 'Yes'`.
   Items you include keep a blank value. The quote view shows an **Avoided** badge on items left out.
 
-The quote path runs from `RECEIVED` to `VERIFIED` to `SELECTED`. Future `PurchaseOrders` work
-will use items with blank `Avoided` and set the quote to `PO_GENERATED` after a PO is made.
+The quote path runs from `RECEIVED` to `VERIFIED` to `SELECTED`. In the PO rebuild, each
+ticked `SELECTED` quote moves to `PO_GENERATED` as soon as the PO is saved.
 
 | Action | From | To | Input |
 |---|---|---|---|
@@ -321,9 +321,141 @@ Exchange rates start from `Currencies.ConversionFactor`. Rate, weight, and point
 kept in the browser for each RFQ. The sheet keeps the original quote amount and currency.
 
 ### 3.3 Purchase Order Module (`PurchaseOrders`)
-1. **PO Generation**: A Purchase Order is generated from the winning quotation (`Progress = DRAFT`).
-2. **Issuance (`PO_ISSUED`)**: Upon management approval, the PO is issued to the supplier and shipment tracking begins.
-3. **Inbound Tracking**: Monitors port arrival, customs clearance, and container delivery to the central warehouse.
+
+These are the rules for the PO rebuild. See the [PO sheet setup](SHEET_PROCUREMENT_STRUCTURE.md#purchase-order)
+for the fields and list seed.
+
+#### Add an order
+
+1. **Choose quotes.** The supplier list shows suppliers with an active `SELECTED` quote
+   that has at least one accepted item. An accepted item has an active or blank status
+   and no `Avoided` mark. Pick a supplier, then tick the quotes to use. The first quote sets the currency.
+   All ticked quotes must have the same supplier and currency. See the combined items and set
+   the ship-to warehouse, expected delivery date, and remarks. The warehouse is required and
+   starts with the linked RFQ warehouse. The first ticked quote with a Lead time of zero
+   or more days fills in the expected delivery date and Delivery Days. The form rounds the
+   lead time to a whole day and adds it to today. When you change your quote picks, the
+   form updates both fields or clears them if no ticked quote has a valid Lead time.
+   Pick a date from the calendar or enter the number of days from today to change the date.
+   If your date differs from the last date filled in by the form, it stays when you change
+   your quote picks. Clearing either box clears both. Step 1 shows
+   field errors after you use the field or click **Next**. The order date starts as today
+   and the user starts as the signed-in user.
+2. **Check items and amounts.** Accepted quote lines merge only when `SKU`, `Rate`, `TaxCode`,
+   and `SupplierItemCode` all match. A merge adds their quantities and joins their source
+   codes in `SupplierQuotationItemCodes` as CSV. Any difference keeps the lines apart.
+   `Rate`, `SKU`, `UOM`, and `SupplierItemCode` are read-only. Users can change `Quantity`,
+   `TaxCode`, `Description`, and `Remarks`. The tax code starts with the quote item's
+   `TaxCode` or falls back to `SKU.TaxCode` when blank. Users can clear it. It is a link to
+   `Taxes` for reference. A line subtotal is quantity times rate. Users can remove lines
+   and must keep at least one active line.
+3. **Check terms.** `PORequirements` picks terms from the same list used by `RFQRequirements`.
+   The form starts with answers from the ticked quotes and terms from the linked RFQs.
+   Users can pick several options for a fixed term and enter a number or note for a scaled term.
+   An incomplete term shows an error when you click **Next**. Fix the term to clear its error.
+   If you turn a term off and back on, its error stays hidden until you click **Next** again.
+   The order saves the agreed terms in `Requirements` as JSON.
+4. **Review and submit.** Check the **Order Details**, **Order Items**, and **Order Totals**
+   cards. **Agreed Terms** appears when the order has terms. Users with
+   `PurchaseOrders:Approve` see **Mark as Approved**. It starts on. With it on, the order
+   saves as `APPROVED`, sets `ProgressApprovedAt` and `ProgressApprovedBy`, and appends any
+   internal note to `InternalNotes`. With it off or without that access, the order saves as
+   `CREATED`. If the order covers all remaining active items on a linked `SENT` RFQ, the
+   review offers to close that RFQ if you have access to close it. Covered RFQs start
+   ticked. Untick any RFQ you want to leave open, then click **Submit** to place the order.
+
+In Step 2, the discount, tax, recoverable tax, and extra charges start with the sums from
+the ticked quotes. Extra charges include freight, commission, handling, and other.
+The order total is subtotal minus discount, plus tax and extra charges.
+
+In Add and Edit, an order with one quote and matching lines, quantities, and amounts
+shows just Order Items and the read-only Amount Summary. **PO Financials** appears when
+the order uses more than one quote, a line is removed, a quantity changes, or an amount
+differs from the quote totals. Turn on **Adjust Financials** to edit the amounts.
+
+In Add, the switch starts off. Changing the quotes fills in their amounts and turns
+the switch off. In Edit, it starts on when the saved amounts differ from the quote totals.
+Turning the switch off hides the fields and keeps the amounts for the summary, review,
+and save. Fields stay open if an amount needs fixing. Each amount must be zero or more.
+
+Saving the PO moves each ticked `SELECTED` quote to `PO_GENERATED` right away.
+Linked procurements move to `PO_ISSUED`.
+
+#### Edit and view an order
+
+Only an active `CREATED` order can be edited. The supplier and linked quotes are fixed.
+Users can edit the other order details, lines, amounts, and terms. Click **Save** on the
+review step to keep the changes. The order view shows separate **Order Items** and
+**Order Totals** cards. It also shows the order details, agreed terms and internal notes
+when present, and the order timeline. Each item shows its supplier item code and tax
+label when present.
+
+The order timeline shows only steps with a saved time. It follows the order of the steps
+even when the browser and server use different time zones. It shows Created, Internally
+Approved, Sent to Supplier, Supplier Acknowledged, Confirmed by Supplier, Received,
+Closed, and Cancelled in that order. Created shows the order's user name. If it is blank,
+Created shows the audit user ID.
+
+#### Order actions
+
+Approve and Cancel open popup dialogs. Both use `kind: 'mutate'`. The plan uses these
+dialogs in place of the `approve-order` and `cancel-order` pages.
+Send to Supplier and Mark Acknowledged open confirmation popups showing the supplier,
+currency, and each ordered item's name and quantity.
+
+| Action | From | To | Input |
+|---|---|---|---|
+| Approve | `CREATED` | `APPROVED` | Optional internal note |
+| Send to Supplier | `APPROVED` | `SENT` | Confirm |
+| Mark Acknowledged | `SENT` | `ACKNOWLEDGED` | Confirm |
+| Supplier Confirmed | `ACKNOWLEDGED` | `SUPPLIER_CONFIRMED` | Optional note |
+| Close Order | `SUPPLIER_CONFIRMED` or `RECEIVED` | `CLOSED` | Optional closing remarks |
+| Cancel Order | `CREATED`, `APPROVED`, `SENT`, or `ACKNOWLEDGED` | `CANCELLED` | Required cancellation reason and optional internal note |
+
+Each internal note is added as `\n-- ${DateTime} By ${Name}--\n${NewNote}`.
+Skip the first newline when the log is blank. Only the team sees these notes.
+Supplier documents leave them out.
+
+Cancel opens right away and uses receiving and linked records already loaded in the app.
+An active `POReceivings` row with any progress other than `CANCELLED` blocks cancellation.
+When a PO is cancelled:
+
+- Linked `PO_GENERATED` quotes go back to `SELECTED`. Their verification and selection stamps stay.
+- Linked `RFQSuppliers` rows stay at `RESPONDED`.
+- Linked `CLOSED` RFQs reopen as `SENT`.
+- Linked procurements go from `PO_ISSUED` back to `QUOTATIONS_RECEIVED` when no other active
+  PO with progress other than `CANCELLED` links to them.
+
+The RFQ cancel check uses the PO's `ProcurementCodes` and `SupplierQuotationCodes` CSV links.
+`SUPPLIER_CONFIRMED` is the handoff to receiving. The later receiving and goods receipt
+rebuild will move the order to `RECEIVED` when receipt is complete.
+
+#### Order index
+
+- **Quotation Coverage** (`QuotationCoverage`) shows Ready to Order for active `SELECTED`
+  quotes, Unordered Items for accepted quote lines missing from active open POs, and Qty
+  Discrepancy for active open PO lines where the ordered and quoted amounts differ.
+- **Delivery & Spend** (`DeliveryWatch`) shows orders due within seven days, including
+  overdue orders. It also shows the value of all active open orders in the base currency.
+- **Order Pipeline** (`OrderPipeline`) shows Created, Internally Approved, Sent to Supplier,
+  Supplier Acknowledged, Confirmed by Supplier, and Received.
+
+Open means active and in one of the six states from `CREATED` through `RECEIVED`. The
+coverage checks track `SELECTED` quotes and active open POs. They leave out `CLOSED` and
+`CANCELLED` POs.
+
+| View key | Rows |
+|---|---|
+| `OpenOrders` | All active open orders. This is the default. |
+| `PendingApproval` | Active `CREATED` orders for users with approve or cancel access. |
+| `ReadyToSend` | Active `APPROVED` orders for users with send or cancel access. |
+| `AwaitingItems` | Active `SENT`, `ACKNOWLEDGED`, and `SUPPLIER_CONFIRMED` orders. |
+| `DueIn7Days` | Active open orders due within seven days or overdue. Shows a due or overdue label and color. |
+| `Done` | Active `CLOSED` and `CANCELLED` orders, newest settled first. Shows progress, who settled the order, when, and the comment. |
+| `UnorderedItems` | Read-only alert for accepted quote lines missing from active open POs. Shows the quoted quantity. |
+| `QtyDiscrepancy` | Read-only alert for active open PO lines with different ordered and quoted quantities. Shows ordered / quoted quantity with the unit. |
+
+All eight views turn off row actions. See [Purchase Orders seed settings](UI_LIST_VIEWS_ITEMS.md#purchase-orders-seed-settings).
 
 ### 3.4 PO Receiving & Quality Inspection (`POReceivings`)
 1. **Receiving Initiation**: Users open `/operation/po-receivings/_add` and select an active Purchase Order.
@@ -333,7 +465,7 @@ kept in the browser for each RFQ. The sheet keeps the original quote amount and 
 
 ### 3.5 Goods Receipt Note Generation (`GoodsReceipts`)
 1. **GRN Finalization**: Executing `GenerateGRN` AdditionalAction creates an immutable `GoodsReceipts` record and copies accepted quantities into `GoodsReceiptItems`.
-2. **Procurement State Transition**: Linked `PurchaseOrders` progress advances to `GRN_GENERATED` and then `COMPLETED`.
+2. **Procurement State Transition**: The current GRN path moves the linked procurement to `GRN_GENERATED`.
 3. **Invalidation Protection**: Inactivating a GRN (`Status = Inactive`) rolls the receiving record back to `CONFIRMED` and returns procurement status to `GOODS_RECEIVING`.
 
 ### 3.6 Warehouse Stock Posting (`StockMovements` & `WarehouseStorages`)
