@@ -268,7 +268,6 @@ export function buildQuotationActionNode (quotation, action, comment = '') {
 }
 
 export const buildQuotationVerifyNode = (quotation, comment) => buildQuotationActionNode(quotation, 'Verify', comment)
-/** @deprecated Use buildQuotationVerifyNode. */ export const buildQuotationAcceptNode = buildQuotationVerifyNode
 export const buildQuotationRejectNode = (quotation, comment) => buildQuotationActionNode(quotation, 'Reject', comment)
 export const buildQuotationCancelNode = (quotation, comment) => buildQuotationActionNode(quotation, 'Cancel', comment)
 export const buildQuotationSelectNode = quotation => buildQuotationActionNode(quotation, 'Select')

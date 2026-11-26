@@ -1,30 +1,38 @@
+import { computed } from 'vue'
 import { useRecord } from 'src/composables/resources/useRecord'
+import { textOrRef } from 'src/utils/appHelpers'
+import { isActiveRow, isOpen } from './usePurchaseOrderProgress'
+import { isActiveOrderItem } from './usePurchaseOrderTotals'
 
-const RESOURCE_NAME = 'PurchaseOrders'
+export const RESOURCE_NAME = 'PurchaseOrders'
+export const ITEMS_RESOURCE = 'PurchaseOrderItems'
 
-const text = (value) => String(value ?? '').trim()
-
-export { RESOURCE_NAME }
+const EMPTY = Object.freeze([])
+const EMPTY_MAP = new Map()
 
 export function usePurchaseOrderResource () {
-  const record = useRecord()
-
-  const getPurchaseOrder = (code) => {
-    const key = text(code)
-    if (!key) return null
-    return record.recordBy(RESOURCE_NAME, 'Code', key)
-  }
-
-  const orderItemsOf = (orderCode) => {
-    const key = text(orderCode)
-    if (!key) return []
-    return record.recordsBy('PurchaseOrderItems', 'PurchaseOrderCode', key)
-  }
-
-  return {
-    getPurchaseOrder,
-    orderItemsOf,
-    purchaseOrders: () => record.enriched(RESOURCE_NAME),
-    purchaseOrderItems: () => record.enriched('PurchaseOrderItems')
-  }
+  const source = useRecord()
+  return source.remember('usePurchaseOrderResource', () => {
+    const purchaseOrders = computed(() => source.enriched(RESOURCE_NAME))
+    const purchaseOrderItems = computed(() => source.enriched(ITEMS_RESOURCE))
+    const activeOrders = computed(() => purchaseOrders.value.filter(isActiveRow))
+    const openOrders = computed(() => activeOrders.value.filter(isOpen))
+    const savedByOrder = computed(() => {
+      const index = new Map()
+      for (const row of purchaseOrderItems.value) {
+        if (!row?.PurchaseOrderCode || !row.Code) continue
+        if (!index.has(row.PurchaseOrderCode)) index.set(row.PurchaseOrderCode, new Map())
+        index.get(row.PurchaseOrderCode).set(row.Code, row)
+      }
+      return index
+    })
+    const activeItemsByOrder = computed(() => new Map([...savedByOrder.value].map(([code, rows]) =>
+      [code, [...rows.values()].filter(isActiveOrderItem)])))
+    return {
+      purchaseOrders, purchaseOrderItems, activeOrders, openOrders, activeItemsByOrder,
+      getPurchaseOrder: code => source.recordBy(RESOURCE_NAME, 'Code', textOrRef(code)),
+      orderItemsOf: code => activeItemsByOrder.value.get(textOrRef(code)) || EMPTY,
+      savedItemsByCode: code => savedByOrder.value.get(textOrRef(code)) || EMPTY_MAP
+    }
+  })
 }

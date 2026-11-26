@@ -225,12 +225,16 @@ export function allSuppliersDispatched (rfq, supplierRows = []) {
 
 export function rfqCancelBlocker (row, { quotations = [], purchaseOrders = [] } = {}) {
   if (!text(row?.Code) || !isActiveRow(row) || isTerminal(row)) return 'Only an active open RFQ can be cancelled.'
-  if (quotations.some((q) => isActiveRow(q) && text(q.RFQCode) === text(row.Code))) {
-    return 'Cannot cancel this RFQ because supplier quotations have already been recorded.'
-  }
-  if (purchaseOrders.some((po) => isActiveRow(po) && progressOf(po) !== CANCELLED &&
-    (text(po.RFQCode) === text(row.Code) ||
-      (text(row.ProcurementCode) && text(po.ProcurementCode) === text(row.ProcurementCode))))) {
+  const rfqCode = text(row.Code)
+  const procurementCode = text(row.ProcurementCode)
+  const linkedQuotes = quotations.filter(quote => text(quote?.RFQCode) === rfqCode)
+  if (linkedQuotes.some(isActiveRow)) return 'Cannot cancel this RFQ because supplier quotations have already been recorded.'
+
+  const linkedQuoteCodes = new Set(linkedQuotes.map(quote => text(quote.Code)).filter(Boolean))
+  if (purchaseOrders.some(po => isActiveRow(po) && progressOf(po) !== CANCELLED &&
+    (text(po.RFQCode) === rfqCode ||
+      (procurementCode && parsePrItemCodeCsv(po.ProcurementCodes || po.ProcurementCode).includes(procurementCode)) ||
+      parsePrItemCodeCsv(po.SupplierQuotationCodes).some(code => linkedQuoteCodes.has(code))))) {
     return 'Cannot cancel this RFQ because a purchase order already exists.'
   }
   return ''
