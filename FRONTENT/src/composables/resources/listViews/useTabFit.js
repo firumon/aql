@@ -5,7 +5,7 @@ const MORE_FALLBACK = 110
 
 export function useTabFit ({ tabs, rowRef, moreRef }) {
   const $q = useQuasar()
-  const isDrag = computed(() => !!$q.platform.is.mobile)
+  const isDrag = computed(() => Boolean($q.platform?.is?.mobile) || (($q.screen?.height || 0) > ($q.screen?.width || 0)))
   const hiddenNames = ref([])
   let observer = null
 

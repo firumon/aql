@@ -77,7 +77,7 @@ All paths are relative to `FRONTENT/src/` unless marked GAS.
 | `composables/resources/listViews/useFeatureChain.js` | Discover and run feature files in order |
 | `composables/resources/listViews/features/` | Group, Map, Filter, Order, Search, Limit, Props, Target, Content, Meta, Style, Actions |
 | `composables/resources/listViews/listItemProps.js` | Display parsing and row template helpers |
-| `composables/resources/listViews/useTabFit.js` | Mobile dragging and desktop overflow |
+| `composables/resources/listViews/useTabFit.js` | Scrollable tabs with no More menu on mobile or in portrait (height > width). Fit tabs and put overflow in More on non-mobile screens where width is at least height. |
 | `components/sections/ListSwitcher.vue` and `ListSwitcherItem.vue` | Switcher and tabs |
 | `components/contents/List.vue`, `components/app/AppList.vue`, `components/abstract/List.vue` | Active rows, display, actions, and click |
 | `utils/tokenEvaluator.js`, `sortHelpers.js`, `dateHelpers.js` | Conditions, tokens, paths, comparisons, and date math |
@@ -334,9 +334,11 @@ A replacement row must contain the fields and getters its later stages need.
 ## 4.8 Switcher
 
 `ListSwitcher.vue` binds `tabs` and calls `setActiveView`. `useTabFit({ tabs,
-rowRef, moreRef })` returns `{ isDrag, hiddenNames, refit }`. On mobile, all tabs
-can be dragged. On desktop, measured tabs fit in the row and the rest appear in
-More. The active hidden tab gives More its label, icon, color, and active mark.
+rowRef, moreRef })` returns `{ isDrag, hiddenNames, refit }`. On mobile and in
+portrait (height > width), all tabs stay in one strip that scrolls sideways.
+There is no More menu in this mode. On non-mobile screens where width is at
+least height, the switcher measures the tabs to fit the row. Extra tabs go
+into More. The active hidden tab gives More its label, icon, color, and active mark.
 Each tab carries its result count and `showCount`. Counts appear on visible tabs,
 in each More menu item, and on More while its selected tab is hidden. `showCount`
 is true for view `count: true`, false for `count: false`, and otherwise follows
