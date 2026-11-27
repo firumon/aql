@@ -36,18 +36,6 @@
 </template>
 
 <script setup>
-/**
- * View › Section 1 — the identity card.
- *
- * What this audit is: the outlet, the day, who made it, and where it stands. The rest of
- * the page elaborates on that one line, so it sits first and stays short.
- *
- * Blank rows are DROPPED rather than padded with em dashes — a detail card reads better
- * short, and `Cancelled: —` states nothing while looking like it does. The outlet and the
- * date are the two facts that IDENTIFY the record and are shown even when unresolved (§7.4).
- *
- * No `<style>` block (ARCHITECTURE RULES §7).
- */
 import { computed } from 'vue'
 import SectionDividerLabel from 'components/shared/SectionDividerLabel.vue'
 import { useConsumptionView, formatDate } from 'src/_ui/AQL/composables/Operation/OutletConsumptions/View/useConsumptionView'
@@ -61,7 +49,7 @@ const props = defineProps({
 })
 
 const { evaluate, ui } = useConsumptionViewContext()
-const { record, pending, outletName, consumedTotal, progressColor, progressIcon, progressLabel } = useConsumptionView()
+const { record, pending, outletName, consumedItems, consumedTotal, progressColor, progressIcon, progressLabel } = useConsumptionView()
 
 const finalTitle = computed(() => evaluate(props.title))
 
@@ -76,9 +64,8 @@ const lines = computed(() => {
     { label: 'Outlet', value: outletName.value || row.OutletCode || '—' },
     { label: 'Date', value: formatDate(row.Date) || '—' },
     { label: 'Recorded by', value: row.Username || '' },
-    { label: 'Units consumed', value: consumedTotal.value || '' },
-    // Only present on a cancelled record, and the single most important thing to say
-    // about one — so it is stated here rather than left to the timeline.
+    { label: 'Items consumed', value: consumedItems.value.length || '' },
+    { label: 'Quantity consumed', value: consumedTotal.value || '' },
     { label: 'Cancellation reason', value: row.ProgressCancelledComment || '' }
   ].filter((line) => String(line.value).trim())
 })
