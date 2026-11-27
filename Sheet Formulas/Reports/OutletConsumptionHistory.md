@@ -19,7 +19,7 @@ The **OutletConsumptionHistory Report** calculates consumption counts (KPI Dashb
   SKUFileID, VLOOKUP("ViewFileID", Config!A:B, 2, 0),
   MasterFileID, VLOOKUP("masterFileID", Config!A:B, 2, 0),
 
-  RawConsumptions, IMPORTRANGE(OutletFileID, "OutletConsumptions!A2:Q"),
+  RawConsumptions, IMPORTRANGE(OutletFileID, "OutletConsumptions!A2:R"),
   RawItems, IMPORTRANGE(OutletFileID, "OutletConsumptionItems!A2:E"),
   RawSKUs, IMPORTRANGE(SKUFileID, "SKU!A2:G"),
   RawOutlets, IMPORTRANGE(MasterFileID, "Outlets!A2:B"),
@@ -29,7 +29,7 @@ The **OutletConsumptionHistory Report** calculates consumption counts (KPI Dashb
 
   ConsumptionsOutletCode, TOCOL(CHOOSECOLS(RawConsumptions, 2)),
   ConsumptionsProgress, TOCOL(CHOOSECOLS(RawConsumptions, 6)),
-  ConsumptionsStatus, TOCOL(CHOOSECOLS(RawConsumptions, 16)),
+  ConsumptionsStatus, TOCOL(CHOOSECOLS(RawConsumptions, 17)),
 
   SKU_Codes, TOCOL(CHOOSECOLS(RawSKUs, 1)),
   OutletCodes, TOCOL(CHOOSECOLS(RawOutlets, 1)),
@@ -49,7 +49,7 @@ The **OutletConsumptionHistory Report** calculates consumption counts (KPI Dashb
       RawConsumptions,
       (ConsumptionsOutletCode = $AB$6) * (ConsumptionsStatus = "Active")
     ),
-    MAKEARRAY(1, 17, LAMBDA(r, c, ""))
+    MAKEARRAY(1, 18, LAMBDA(r, c, ""))
   ),
 
   FirstCell, CHOOSEROWS(CHOOSECOLS(Filtered, 1), 1),
@@ -151,12 +151,13 @@ The **OutletConsumptionHistory Report** calculates consumption counts (KPI Dashb
 ## Source Sheets & Column Dependencies
 
 The formula imports data from three files (using `masterFileID`, `OutletFileID`, and `ViewFileID` from Config):
-1. **`OutletConsumptions`** (`OutletConsumptions!A2:Q` in Outlet Spreadsheet):
+1. **`OutletConsumptions`** (`OutletConsumptions!A2:R` in Outlet Spreadsheet):
+   - Column 1 (`A`): Consumption Code
    - Column 2 (`B`): Outlet Code (compared with `$AB$6`)
    - Column 3 (`C`): Consumption Date
    - Column 4 (`D`): Username
    - Column 6 (`F`): Order Progress status (`"PENDING_INVOICE_GENERATION"`, `"INVOICE_GENERATED"`, `"CANCELLED"`)
-   - Column 16 (`P`): Status (`"Active"`)
+   - Column 17 (`Q`): Status (`"Active"`)
 2. **`OutletConsumptionItems`** (`OutletConsumptionItems!A2:E` in Outlet Spreadsheet):
    - Column 2 (`B`): Outlet Consumption Code (linked to parent)
    - Column 3 (`C`): SKU Code

@@ -321,13 +321,19 @@ function setup_getOperationSchemas() {
         },
         {
             resourceName: CONFIG.OPERATION_SHEETS.OUTLET_CONSUMPTIONS,
-            headers: ['Code', 'OutletCode', 'Date', 'Username', 'OutletVisitCode', 'Progress',
+            headers: ['Code', 'OutletCode', 'Date', 'Username', 'OutletVisitCode', 'Progress', 'EditHistory',
                 'ProgressPendingInvoiceGenerationAt', 'ProgressPendingInvoiceGenerationBy', 'ProgressPendingInvoiceGenerationComment',
                 'ProgressInvoiceGeneratedAt', 'ProgressInvoiceGeneratedBy', 'ProgressInvoiceGeneratedComment',
                 'ProgressCancelledAt', 'ProgressCancelledBy', 'ProgressCancelledComment',
                 'Status', 'AccessRegion'].concat(commonAuditColumns),
-            statusDefault: 'Active', defaults: { Status: 'Active', Progress: 'PENDING_INVOICE_GENERATION' },
-            columnWidths: { Code: 150, OutletCode: 140, Date: 140, Username: 170, OutletVisitCode: 170, Progress: 180, ProgressPendingInvoiceGenerationAt: 190, ProgressPendingInvoiceGenerationBy: 190, ProgressPendingInvoiceGenerationComment: 240, ProgressInvoiceGeneratedAt: 170, ProgressInvoiceGeneratedBy: 170, ProgressInvoiceGeneratedComment: 220, ProgressCancelledAt: 160, ProgressCancelledBy: 160, ProgressCancelledComment: 220, Status: 100, AccessRegion: 130 }
+            statusDefault: 'Active', defaults: { Status: 'Active', Progress: 'PENDING_INVOICE_GENERATION', EditHistory: '' },
+            columnWidths: {
+                Code: 150, OutletCode: 140, Date: 140, Username: 170, OutletVisitCode: 170, Progress: 180, EditHistory: 250,
+                ProgressPendingInvoiceGenerationAt: 190, ProgressPendingInvoiceGenerationBy: 190,
+                ProgressPendingInvoiceGenerationComment: 240, ProgressInvoiceGeneratedAt: 170, ProgressInvoiceGeneratedBy: 170,
+                ProgressInvoiceGeneratedComment: 220, ProgressCancelledAt: 160, ProgressCancelledBy: 160,
+                ProgressCancelledComment: 220, Status: 100, AccessRegion: 130
+            }
         },
         {
             resourceName: CONFIG.OPERATION_SHEETS.OUTLET_CONSUMPTION_ITEMS,
@@ -373,9 +379,13 @@ function setup_getOperationSchemas() {
         },
         {
             resourceName: CONFIG.OPERATION_SHEETS.OUTLET_MOVEMENTS,
-            headers: ['Code', 'OutletCode', 'StorageName', 'SKU', 'QtyChange', 'ReferenceType', 'ReferenceCode', 'ReferenceItemCode', 'MovementDate', 'Status', 'AccessRegion'].concat(commonAuditColumns),
-            statusDefault: 'Active', defaults: { Status: 'Active', StorageName: '_default', QtyChange: 0 },
-            columnWidths: { Code: 150, OutletCode: 140, StorageName: 150, SKU: 150, QtyChange: 120, ReferenceType: 150, ReferenceCode: 160, ReferenceItemCode: 170, MovementDate: 130, Status: 100, AccessRegion: 130 }
+            headers: ['Code', 'OutletCode', 'StorageName', 'SKU', 'QtyChange', 'ReferenceType', 'ReferenceCode',
+                'ReferenceItemCode', 'Notes', 'MovementDate', 'Status', 'AccessRegion'].concat(commonAuditColumns),
+            statusDefault: 'Active', defaults: { Status: 'Active', StorageName: '_default', QtyChange: 0, Notes: '' },
+            columnWidths: {
+                Code: 150, OutletCode: 140, StorageName: 150, SKU: 150, QtyChange: 120, ReferenceType: 150,
+                ReferenceCode: 160, ReferenceItemCode: 170, Notes: 250, MovementDate: 130, Status: 100, AccessRegion: 130
+            }
         },
         {
             resourceName: CONFIG.OPERATION_SHEETS.OUTLET_STORAGES,

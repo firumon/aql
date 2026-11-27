@@ -98,6 +98,16 @@ The consumption draft keeps each new return and its stock movement together. Cle
 
 New returns are saved before their movements. Each movement uses its own return's position, such as `OutletReturns.records.0.Code`. Updates that link older returns to the new invoice use the separate `invoiceAdjustment` role and run after the invoice. Turning invoicing off removes those updates.
 
+#### Edit an uninvoiced consumption
+
+Open the consumption and choose **Edit**. The record must be active and waiting for an invoice. An active invoice that has not been cancelled blocks the edit. The person who made the record can edit it when their user ID matches `CreatedBy`. A user who can create outlet consumption invoices can also edit it. Both need access to update consumptions and create outlet stock movements.
+
+Change **Consumed Qty** or use **Add Items** to pick a SKU with stock at this outlet. **Live Shelf Qty** shows how much stock the change would leave. You can reduce a quantity when the shelf is already at zero or below. To raise a quantity, you need enough stock to cover the extra units. Zero marks an item inactive. Adding the same SKU back uses its old item code. Keep at least one item, or use **Cancel Consumption** to remove all items. Add a reason and choose **Update**.
+
+The edit saves the item changes and posts a stock movement for each changed SKU on today's local date. A cut puts stock back on the shelf. A rise takes more stock off the shelf. The movement uses the original shelf if known, and `_default` otherwise. Its `Notes` holds the reason. Its `ReferenceItemCode` holds the saved item code. It is blank when the SKU first joins this consumption. Linked restocks, returns, and visits keep their saved details.
+
+On **View**, **Edit History** shows when each edit was made, who made it, why, and each item's old and new quantity. The `EditHistory` field stores a JSON list with `at`, `by`, `comment`, and `changes`. The `by` field stores the editor's name. Each change stores `sku`, `from`, and `to`.
+
 ### 3.6 Returns (`OutletReturns`)
 
 1. A return linked to a source invoice must use an item listed on that invoice.

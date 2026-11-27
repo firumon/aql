@@ -1,8 +1,5 @@
 import { textOrRef } from 'src/utils/appHelpers'
-import { toDateTime24 } from 'src/utils/dateHelpers'
-
-// The OUTLET ledger. The mirror of StockMovements: units leave a warehouse there and
-// arrive on an outlet's shelf here, and the two must stay tellable apart when reconciling.
+import { toDateOnly } from 'src/utils/dateHelpers'
 
 export const RESOURCE_NAME = 'OutletMovements'
 export const OUTLET_STORAGES = 'OutletStorages'
@@ -14,8 +11,6 @@ export const OUTLET_REFERENCE = {
   RETURN: 'OutletReturn'
 }
 
-// One audit can write this ledger twice — units leaving on a sale and units arriving on a
-// restock delivery. A node is addressed by resource AND role, so each leg names its own.
 export const OUTLET_ROLE = { SALE: 'sale', DELIVERY: 'delivery' }
 
 export const OFF_THE_SHELF = -1
@@ -26,12 +21,9 @@ const num = (value) => {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : 0
 }
-// LOCAL date, not UTC. A ledger is reconciled by trading day, and a movement posted
-// after midnight UTC-offset would otherwise land on the wrong one.
-const today = () => toDateTime24(new Date()).slice(0, 10)
+const today = () => toDateOnly(new Date())
+const isActive = (row) => row && text(row.Status || 'Active') === 'Active'
 
-// Magnitude is ALWAYS absolute and `direction` alone decides the sign, so a row carrying
-// an accidentally negative quantity cannot credit the outlet for a sale.
 export function outletMovementRow ({
   outletCode = '',
   storageName = '',
@@ -41,6 +33,8 @@ export function outletMovementRow ({
   referenceType = OUTLET_REFERENCE.CONSUMPTION,
   referenceCode = '',
   referenceItemCode = '',
+  includeReferenceItemCode = false,
+  notes,
   movementDate = ''
 } = {}) {
   return {
@@ -50,7 +44,8 @@ export function outletMovementRow ({
     QtyChange: Math.abs(num(qty)) * (direction < 0 ? -1 : 1),
     ReferenceType: text(referenceType),
     ReferenceCode: textOrRef(referenceCode),
-    ...(text(referenceItemCode) ? { ReferenceItemCode: text(referenceItemCode) } : {}),
+    ...(includeReferenceItemCode || text(referenceItemCode) ? { ReferenceItemCode: text(referenceItemCode) } : {}),
+    ...(notes === undefined ? {} : { Notes: text(notes) }),
     MovementDate: text(movementDate) || today(),
     Status: 'Active'
   }
@@ -60,7 +55,6 @@ export function outletMovementPermissions () {
   return { create: 'You are not allowed to move outlet stock.' }
 }
 
-// An empty list yields NO node - see the note on the warehouse ledger.
 export function buildOutletMovementNodes (rows = []) {
   const records = (Array.isArray(rows) ? rows : []).filter(Boolean)
   if (!records.length) return []
@@ -73,12 +67,12 @@ export function buildOutletMovementNodes (rows = []) {
   }]
 }
 
-// NODE builder: high-level items in, a complete self-contained node out. The mirror of
-// stockMovementsNode — same contract, the outlet shelf instead of the warehouse.
 export function outletMovementsNode (items = [], {
   outletCode = '',
   referenceCode = '',
   referenceType = OUTLET_REFERENCE.RESTOCK_DELIVERY,
+  referenceItemCode,
+  notes,
   direction = ONTO_THE_SHELF,
   movementDate = '',
   role = ''
@@ -91,6 +85,8 @@ export function outletMovementsNode (items = [], {
     direction,
     referenceType,
     referenceCode,
+    referenceItemCode: row?.ReferenceItemCode ?? referenceItemCode,
+    notes: row?.Notes ?? notes,
     movementDate
   })).filter(Boolean)
 
@@ -115,6 +111,62 @@ export function buildOutletMovementNode (row) {
   }
 }
 
+export function outletDeltaMovementAddress (position) {
+  return { resource: RESOURCE_NAME, role: `edit:${position}` }
+}
+
+export function buildOutletDeltaMovementNodes (changes = [], {
+  outletCode = '', referenceType = OUTLET_REFERENCE.CONSUMPTION, referenceCode = '', notes, movementDate = today()
+} = {}) {
+  const nodes = []
+  for (const { sku, storageName, from, to, referenceItemCode, qtyChange = num(from) - num(to) } of changes) {
+    const qty = num(qtyChange)
+    if (!qty) continue
+    const row = outletMovementRow({
+      outletCode, storageName, sku, qty, referenceType, referenceCode, referenceItemCode, notes, movementDate,
+      direction: qty > 0 ? ONTO_THE_SHELF : OFF_THE_SHELF,
+      includeReferenceItemCode: true
+    })
+    nodes.push({ ...buildOutletMovementNode(row), ...outletDeltaMovementAddress(nodes.length) })
+  }
+  return nodes
+}
+
+export function outletMovementRowsFor (movements = [], referenceType, referenceCode) {
+  const code = text(referenceCode)
+  const type = text(referenceType)
+  if (!code) return []
+  return movements.filter((row) => text(row?.ReferenceType) === type && text(row?.ReferenceCode) === code)
+}
+
+export function outletMovementStorageBySku (movements = [], referenceType, referenceCode) {
+  const originalBySku = new Map()
+  for (const row of outletMovementRowsFor(movements, referenceType, referenceCode)) {
+    const sku = text(row.SKU)
+    if (!sku || !isActive(row) || num(row.QtyChange) >= 0) continue
+    const at = num(row.CreatedAt) || Infinity
+    if (!originalBySku.has(sku) || at < originalBySku.get(sku).at) {
+      originalBySku.set(sku, { at, storageName: text(row.StorageName) || DEFAULT_STORAGE })
+    }
+  }
+  return new Map([...originalBySku].map(([sku, row]) => [sku, row.storageName]))
+}
+
+export function restorableOutletMovementLines (movements = [], referenceType, referenceCode) {
+  const balances = new Map()
+  for (const row of outletMovementRowsFor(movements, referenceType, referenceCode)) {
+    const sku = text(row.SKU)
+    if (!sku || !isActive(row)) continue
+    const storageName = text(row.StorageName) || DEFAULT_STORAGE
+    const key = JSON.stringify([sku, storageName])
+    const net = (balances.get(key)?.net || 0) + num(row.QtyChange)
+    balances.set(key, { sku, storageName, net })
+  }
+  return [...balances.values()]
+    .map(({ sku, storageName, net }) => ({ sku, storageName, qty: Math.max(0, -net) }))
+    .filter((line) => line.qty > 0)
+}
+
 export function useOutletMovementPayload () {
   return {
     RESOURCE_NAME,
@@ -127,6 +179,11 @@ export function useOutletMovementPayload () {
     outletMovementsNode,
     outletMovementPermissions,
     buildOutletMovementNodes,
-    buildOutletMovementNode
+    buildOutletMovementNode,
+    outletDeltaMovementAddress,
+    buildOutletDeltaMovementNodes,
+    outletMovementRowsFor,
+    outletMovementStorageBySku,
+    restorableOutletMovementLines
   }
 }

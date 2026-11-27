@@ -22,7 +22,7 @@ The **ConsumptionRecords Report** provides a filtered search and checklist log f
   SKUFileID, VLOOKUP("ViewFileID", Config!A:B, 2, 0),
   MasterFileID, VLOOKUP("masterFileID", Config!A:B, 2, 0),
 
-  RawConsumptions, IMPORTRANGE(OutletFileID, "OutletConsumptions!A2:Q"),
+  RawConsumptions, IMPORTRANGE(OutletFileID, "OutletConsumptions!A2:R"),
   RawItems, IMPORTRANGE(OutletFileID, "OutletConsumptionItems!A2:E"),
   RawSKUs, IMPORTRANGE(SKUFileID, "SKU!A2:G"),
   RawOutlets, IMPORTRANGE(MasterFileID, "Outlets!A2:B"),
@@ -40,7 +40,7 @@ The **ConsumptionRecords Report** provides a filtered search and checklist log f
   ConsumptionsOutletCode, TOCOL(CHOOSECOLS(RawConsumptions, 2)),
   ConsumptionsRequestedUser, TOCOL(CHOOSECOLS(RawConsumptions, 4)),
   ConsumptionsProgress, TOCOL(CHOOSECOLS(RawConsumptions, 6)),
-  ConsumptionsStatus, TOCOL(CHOOSECOLS(RawConsumptions, 16)),
+  ConsumptionsStatus, TOCOL(CHOOSECOLS(RawConsumptions, 17)),
 
   SKU_Codes, TOCOL(CHOOSECOLS(RawSKUs, 1)),
   OutletCodes, TOCOL(CHOOSECOLS(RawOutlets, 1)),
@@ -60,7 +60,7 @@ The **ConsumptionRecords Report** provides a filtered search and checklist log f
         SEQUENCE(ROWS(RawConsumptions))*0 + 1
       ))
     ),
-    MAKEARRAY(1, 17, LAMBDA(r, c, ""))
+    MAKEARRAY(1, 18, LAMBDA(r, c, ""))
   ),
 
   FirstCell, CHOOSEROWS(CHOOSECOLS(Filtered, 1), 1),
@@ -152,13 +152,13 @@ The **ConsumptionRecords Report** provides a filtered search and checklist log f
 ## Source Sheets & Column Dependencies
 
 The formula queries three spreadsheet files via Config parameters (`OutletFileID`, `ViewFileID`, `masterFileID`):
-1. **`OutletConsumptions`** (`OutletConsumptions!A2:Q` in Outlet Spreadsheet):
+1. **`OutletConsumptions`** (`OutletConsumptions!A2:R` in Outlet Spreadsheet):
    - Column 1 (`A`): Consumption Code
    - Column 2 (`B`): Outlet Code
    - Column 3 (`C`): Date
    - Column 4 (`D`): Username (compared to `$J$11`)
    - Column 6 (`F`): Order Progress status
-   - Column 16 (`P`): Record status (`"Active"`)
+   - Column 17 (`Q`): Record status (`"Active"`)
 2. **`OutletConsumptionItems`** (`OutletConsumptionItems!A2:E` in Outlet Spreadsheet):
    - Column 2 (`B`): Outlet Consumption Code (linked to parent)
    - Column 3 (`C`): SKU Code

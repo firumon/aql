@@ -63,11 +63,11 @@ This document describes the current operation-scope sheet families and their rol
 | `OutletRestocks` | Restock request parent document. | `Date`, `OutletCode`, `RequestedUser`, `Progress`, `Status` | `Progress = DRAFT`, `Status = Active`; editable only in `DRAFT` or `REVISION_REQUIRED`; `RequestedUser` and `ApprovedUser` store readable names because full user lookup is not loaded by the frontend. |
 | `OutletRestockItems` | Atomic requested, allocated, or delivered restock units. | `OutletRestockCode`, `WarehouseCode`, `SKU`, `StorageName`, `Quantity`, `Progress`, `Status` | creator rows start `PENDING` with blank warehouse/storage; approvers set row-level warehouse/storage and `ALLOCATED`; delivery marks rows `DELIVERED`; partial allocation creates additional PENDING ORSI rows. |
 | `OutletDeliveries` | Multi-outlet delivery header. | `Date`, `UserName`, `OutletRestockItemCodes`, `Progress`, `Status` | `Progress = DRAFT`, `Status = Active`; `OutletRestockItemCodes` holds a CSV of ORI codes; progress moves to `IN_TRANSIT`, `COMPLETED`, or `CANCELLED`. |
-| `OutletConsumptions` | Outlet stock-count and sold-quantity parent. | `OutletCode`, `Date`, `Username`, `Progress`, `Status` | `Progress` uses `PENDING_INVOICE_GENERATION`, `INVOICE_GENERATED`, `CANCELLED`; optional `OutletVisitCode`; creates negative `OutletMovements`. |
+| `OutletConsumptions` | Outlet stock-count and sold-quantity parent. | `OutletCode`, `Date`, `Username`, `Progress`, `Status` | `Progress` uses `PENDING_INVOICE_GENERATION`, `INVOICE_GENERATED`, `CANCELLED`; optional `OutletVisitCode`; creates negative `OutletMovements`. `EditHistory` defaults to `''` (empty text). |
 | `OutletConsumptionItems` | Consumption child lines storing final sold qty. | `OutletConsumptionCode`, `SKU`, `Qty` | unique by `OutletConsumptionCode + SKU`; `Qty` defaults to `0`. |
 | `OutletConsumptionInvoices` | Consumption invoice headers. | `OutletConsumptionCode`, `Date`, `OutletCode`, `Username`, `Progress`, `Status` | `PriceListCode` is optional and can be resolved from outlet/default price-list assignment; `Progress` uses `PENDING_PAYMENT`, `PARTIALLY_PAID`, `PAID`, `CANCELLED`; amount fields are `Subtotal`, `Discount`, `Tax` and default to `0`; `DueDate` (`date`) is the payment due date, normally `Date + OutletOperatingRules.InvoiceDueDays`. |
 | `OutletConsumptionInvoiceItems` | Consumption invoice child line items. | `OutletConsumptionInvoiceCode`, `SKU`, `Qty`, `Price` | unique by `OutletConsumptionInvoiceCode+SKU`; `Qty` defaults to `0`; `Price` defaults to `0`; invoice header `Subtotal = sum(Qty * Price)`. |
-| `OutletMovements` | Ledger for positive delivery and negative consumption stock events. | `OutletCode`, `SKU`, `QtyChange`, `ReferenceType`, `ReferenceCode` | `StorageName = _default`, `QtyChange = 0`, `Status = Active`; post-write hook updates SKU-only `OutletStorages`. |
+| `OutletMovements` | Ledger for positive delivery and negative consumption stock events. | `OutletCode`, `SKU`, `QtyChange`, `ReferenceType`, `ReferenceCode` | `StorageName = _default`, `QtyChange = 0`, `Status = Active`. `Notes` defaults to `''` (empty text). The post-write hook updates SKU-only `OutletStorages`. |
 | `OutletStorages` | Derived current outlet stock by outlet/SKU. | `OutletCode`, `SKU`, `Quantity` | unique by `OutletCode + SKU`; `Quantity = 0`; `Quantity` may be `0` or negative and the row is kept; carries `UpdatedAt` and `Revision` only; frontend read-only. |
 
 ### Outlet Operation Columns
@@ -75,11 +75,17 @@ This document describes the current operation-scope sheet families and their rol
 - `OutletRestocks`: `Code`, `Date`, `OutletCode`, `RequestedUser`, `ApprovedUser`, `Progress`, submit/send-back/approve/reject/deliver action stamp/comment columns, `Status`, `AccessRegion`, audit columns.
 - `OutletRestockItems`: `Code`, `OutletRestockCode`, `WarehouseCode`, `SKU`, `StorageName`, `Quantity`, `Progress`, allocated/delivered progress stamp/comment columns, `Status`, `AccessRegion`, audit columns.
 - `OutletDeliveries`: `Code`, `Date`, `UserName`, `OutletRestockItemCodes` (CSV of ORI codes), `Progress`, in-transit/completed progress stamp/comment columns, cancel audit fields, `Status`, `AccessRegion`, audit columns.
-- `OutletConsumptions`: `Code`, `OutletCode`, `Date`, `Username`, optional `OutletVisitCode`, `Progress`, progress action audit triplets (`PendingInvoiceGeneration`, `InvoiceGenerated`, `Cancelled`), `Status`, `AccessRegion`, audit columns.
+- `OutletConsumptions`: `Code`, `OutletCode`, `Date`, `Username`, optional `OutletVisitCode`, `Progress`,
+  `EditHistory` (G, column 7), `ProgressPendingInvoiceGenerationAt`, `ProgressPendingInvoiceGenerationBy`,
+  `ProgressPendingInvoiceGenerationComment`, `ProgressInvoiceGeneratedAt`, `ProgressInvoiceGeneratedBy`,
+  `ProgressInvoiceGeneratedComment`, `ProgressCancelledAt`, `ProgressCancelledBy`, `ProgressCancelledComment`,
+  `Status`, `AccessRegion`, `CreatedAt`, `UpdatedAt`, `Revision`, `CreatedBy`, `UpdatedBy`.
 - `OutletConsumptionItems`: `Code`, `OutletConsumptionCode`, `SKU`, `Qty`, `Status`, audit columns.
 - `OutletConsumptionInvoices`: `Code`, `OutletConsumptionCode`, `Date`, `DueDate`, `OutletCode`, `Username`, `PriceListCode`, `Subtotal`, `Discount`, `Tax`, `Progress`, progress action audit triplets (`PendingPayment`, `PartiallyPaid`, `Paid`, `Cancelled`), `Status`, `AccessRegion`, audit columns.
 - `OutletConsumptionInvoiceItems`: `Code`, `OutletConsumptionInvoiceCode`, `SKU`, `Qty`, `Price`, `Status`, audit columns.
-- `OutletMovements`: `Code`, `OutletCode`, `StorageName`, `SKU`, `QtyChange`, `ReferenceType`, `ReferenceCode`, `ReferenceItemCode`, `MovementDate`, `Status`, `AccessRegion`, audit columns.
+- `OutletMovements`: `Code`, `OutletCode`, `StorageName`, `SKU`, `QtyChange`, `ReferenceType`, `ReferenceCode`,
+  `ReferenceItemCode`, `Notes` (I, column 9), `MovementDate`, `Status`, `AccessRegion`, `CreatedAt`, `UpdatedAt`,
+  `Revision`, `CreatedBy`, `UpdatedBy`.
 - `OutletStorages`: `Code`, `OutletCode`, `SKU`, `Quantity`, `UpdatedAt`, `Revision`.
 
 ## Related Master Columns

@@ -1975,7 +1975,11 @@ function initAppResourcesCodeConfig() {
     {
         Name: CONFIG.OPERATION_SHEETS.OUTLET_CONSUMPTIONS,
         Scope: 'operation', IsActive: 'TRUE', SheetName: CONFIG.OPERATION_SHEETS.OUTLET_CONSUMPTIONS,
-        CodePrefix: 'OC', CodeSequenceLength: 6, LastDataUpdatedAt: 0, Audit: 'TRUE', RequiredHeaders: 'OutletCode,Date,Username,Progress,Status', UniqueHeaders: '', UniqueCompositeHeaders: '', DefaultValues: '{"Status":"Active","Progress":"PENDING_INVOICE_GENERATION"}',        AccessRegionSource: '{"subject":[{"column":"OutletCode","resource":"Outlets","empty":"next","fail":"user"},{"user":true}]}', OwnerUserField: 'CreatedBy',
+        CodePrefix: 'OC', CodeSequenceLength: 6, LastDataUpdatedAt: 0, Audit: 'TRUE',
+        RequiredHeaders: 'OutletCode,Date,Username,Progress,Status', UniqueHeaders: '', UniqueCompositeHeaders: '',
+        DefaultValues: '{"Status":"Active","Progress":"PENDING_INVOICE_GENERATION","EditHistory":""}',
+        AccessRegionSource: '{"subject":[{"column":"OutletCode","resource":"Outlets","empty":"next","fail":"user"},{"user":true}]}',
+        OwnerUserField: 'CreatedBy',
         // `MarkInvoiceGenerated` is declared for the BATCH, not for a button. Its
         // `visibleWhen` names a Progress value that never occurs, so the FAB never offers
         // it, while `resolveAction` — which ignores `visibleWhen` — still queues it.
@@ -1989,6 +1993,7 @@ function initAppResourcesCodeConfig() {
             { header: 'Username', label: 'User Name', type: 'text' },
             { header: 'OutletVisitCode', label: 'Outlet Visit Code', type: 'text' },
             { header: 'Progress', label: 'Progress', type: 'status' },
+            { header: 'EditHistory', label: 'Edit History', type: 'textarea' },
             { header: 'ProgressPendingInvoiceGenerationAt', label: 'Pending Invoice Generation At', type: 'datetime' },
             { header: 'ProgressPendingInvoiceGenerationBy', label: 'Pending Invoice Generation By', type: 'text' },
             { header: 'ProgressPendingInvoiceGenerationComment', label: 'Pending Invoice Generation Comment', type: 'textarea' },
@@ -2278,7 +2283,11 @@ function initAppResourcesCodeConfig() {
     {
         Name: CONFIG.OPERATION_SHEETS.OUTLET_MOVEMENTS,
         Scope: 'operation', IsActive: 'TRUE', SheetName: CONFIG.OPERATION_SHEETS.OUTLET_MOVEMENTS,
-        CodePrefix: 'OMV', CodeSequenceLength: 7, LastDataUpdatedAt: 0, Audit: 'TRUE', RequiredHeaders: 'OutletCode,SKU,QtyChange,ReferenceType,ReferenceCode', UniqueHeaders: '', UniqueCompositeHeaders: '', DefaultValues: '{"Status":"Active","StorageName":"_default","QtyChange":0}',        AccessRegionSource: '{"subject":[{"column":"OutletCode","resource":"Outlets","empty":"next","fail":"user"},{"user":true}]}', OwnerUserField: 'CreatedBy', AdditionalActions: '', Menu: JSON.stringify([]), UIFields: JSON.stringify([
+        CodePrefix: 'OMV', CodeSequenceLength: 7, LastDataUpdatedAt: 0, Audit: 'TRUE',
+        RequiredHeaders: 'OutletCode,SKU,QtyChange,ReferenceType,ReferenceCode', UniqueHeaders: '', UniqueCompositeHeaders: '',
+        DefaultValues: '{"Status":"Active","StorageName":"_default","QtyChange":0,"Notes":""}',
+        AccessRegionSource: '{"subject":[{"column":"OutletCode","resource":"Outlets","empty":"next","fail":"user"},{"user":true}]}',
+        OwnerUserField: 'CreatedBy', AdditionalActions: '', Menu: JSON.stringify([]), UIFields: JSON.stringify([
             { header: 'OutletCode', label: 'Outlet Code', type: 'text' },
             { header: 'StorageName', label: 'Storage Name', type: 'openselect', source: 'Existing' },
             { header: 'SKU', label: 'SKU', type: 'text' },
@@ -2286,6 +2295,7 @@ function initAppResourcesCodeConfig() {
             { header: 'ReferenceType', label: 'Reference Type', type: 'select' },
             { header: 'ReferenceCode', label: 'Reference Code', type: 'text' },
             { header: 'ReferenceItemCode', label: 'Reference Item Code', type: 'text' },
+            { header: 'Notes', label: 'Notes', type: 'textarea' },
             { header: 'MovementDate', label: 'Movement Date', type: 'date' },
             { header: 'Status', label: 'Status', type: 'status' },
             { header: 'AccessRegion', label: 'Access Region', type: 'text' }

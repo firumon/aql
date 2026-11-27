@@ -20,7 +20,7 @@ The **Consumption Report** generates a comprehensive Consumption Document for a 
   MasterFileID, VLOOKUP("masterFileID", Config!A:B, 2, 0),
   SKUFileID, VLOOKUP("ViewFileID", Config!A:B, 2, 0),
 
-  RawConsumptions, IMPORTRANGE(OutletFileID, "OutletConsumptions!A2:Q"),
+  RawConsumptions, IMPORTRANGE(OutletFileID, "OutletConsumptions!A2:R"),
   RawItems, IMPORTRANGE(OutletFileID, "OutletConsumptionItems!A2:E"),
   RawOutlets, IMPORTRANGE(MasterFileID, "Outlets!A2:B"),
   RawSKUs, IMPORTRANGE(SKUFileID, "SKU!A2:I"),
@@ -36,7 +36,7 @@ The **Consumption Report** generates a comprehensive Consumption Document for a 
   MatchIdx, IFERROR(MATCH($AB$6, ConsumptionCodes, 0), 0),
   HasOrder, MatchIdx > 0,
 
-  OrderRow, IF(HasOrder, CHOOSEROWS(RawConsumptions, MatchIdx), MAKEARRAY(1, 17, LAMBDA(r, c, ""))),
+  OrderRow, IF(HasOrder, CHOOSEROWS(RawConsumptions, MatchIdx), MAKEARRAY(1, 18, LAMBDA(r, c, ""))),
 
   ConsumptionDate, CHOOSEROWS(CHOOSECOLS(OrderRow, 3), 1),
   OutletCode, CHOOSEROWS(CHOOSECOLS(OrderRow, 2), 1),
@@ -111,14 +111,13 @@ The **Consumption Report** generates a comprehensive Consumption Document for a 
 ## Source Sheets & Column Dependencies
 
 The formula imports data from three files (using `masterFileID`, `OutletFileID`, and `ViewFileID` from Config):
-1. **`OutletConsumptions`** (`OutletConsumptions!A2:Q` in Outlet Spreadsheet):
+1. **`OutletConsumptions`** (`OutletConsumptions!A2:R` in Outlet Spreadsheet):
    - Column 1 (`A`): Consumption Code (matches `$AB$6`)
    - Column 2 (`B`): Outlet Code
    - Column 3 (`C`): Consumption Date
    - Column 4 (`D`): Username
    - Column 5 (`E`): Outlet Visit Code
    - Column 6 (`F`): Order Progress status
-   - Column 16 (`P`): Status (`"Active"`)
 2. **`OutletConsumptionItems`** (`OutletConsumptionItems!A2:E` in Outlet Spreadsheet):
    - Column 2 (`B`): Outlet Consumption Code (matches `$AB$6`)
    - Column 3 (`C`): SKU Code
@@ -129,7 +128,6 @@ The formula imports data from three files (using `masterFileID`, `OutletFileID`,
    - Column 2 (`B`): Outlet Name
 4. **`SKU`** (`SKU!A2:I` in Views Spreadsheet):
    - Column 1 (`A`): SKU Code
-   - Column 2 (`B`): SKUCode
    - Column 4 (`D`): Product Name
    - Column 6 (`F`): Variant Values
    - Column 9 (`I`): UOM Name
