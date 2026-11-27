@@ -55,6 +55,17 @@ This document describes the current operation-scope sheet families and their rol
 - `OutletMovements` is the outlet stock ledger; `OutletStorages` is the derived SKU-only current balance and must not be edited directly by frontend pages
 - Outlet restock allocation is stored on `OutletRestockItems` rows; `OutletDeliveries` stores a CSV of ORI codes in `OutletRestockItemCodes`. Delivery item completion posts outlet stock.
 
+## Warehouse Stock Movement Columns
+
+`StockMovements` uses `Code`, `WarehouseCode`, `StorageName`, `SKU`, `QtyChange`, `ReferenceType`, `ReferenceCode`,
+`ReferenceItemCode` (H, column 8), `Notes` (I, column 9), `MovementDate` (J, column 10), `Status`, `AccessRegion`,
+`CreatedAt`, `UpdatedAt`, `Revision`, `CreatedBy`, `UpdatedBy`, in that order.
+
+- `StorageName` defaults to `_default`. `QtyChange` defaults to `0`. `Status` defaults to `Active`.
+- `ReferenceItemCode` is optional text. `Notes` is optional long text and defaults to `''` (empty text).
+- `MovementDate` is an optional date. The warehouse movement payload uses today's local date when no date is given.
+  The GAS transfer writer uses today's date in the script time zone when no date is given.
+
 ## Outlet Operation Resources
 
 | Resource | Role | Required Columns | Defaults / Constraints |

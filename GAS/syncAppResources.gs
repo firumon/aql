@@ -1593,7 +1593,7 @@ function initAppResourcesCodeConfig() {
         RequiredHeaders: 'WarehouseCode,SKU,QtyChange,ReferenceType',
         UniqueHeaders: '',
         UniqueCompositeHeaders: '',
-        DefaultValues: '{"Status":"Active","QtyChange":0}',
+        DefaultValues: '{"Status":"Active","StorageName":"_default","QtyChange":0,"Notes":""}',
         AccessRegionSource: '{"subject":[{"column":"WarehouseCode","resource":"Warehouses","empty":"next","fail":"user"},{"user":true}]}',
         OwnerUserField: 'CreatedBy',
         AdditionalActions: JSON.stringify([
@@ -1616,6 +1616,9 @@ function initAppResourcesCodeConfig() {
             { header: 'QtyChange', label: 'Qty Change', type: 'number' },
             { header: 'ReferenceType', label: 'Reference Type', type: 'select' },
             { header: 'ReferenceCode', label: 'Reference Code', type: 'text' },
+            { header: 'ReferenceItemCode', label: 'Reference Item Code', type: 'text' },
+            { header: 'Notes', label: 'Notes', type: 'textarea' },
+            { header: 'MovementDate', label: 'Movement Date', type: 'date' },
             { header: 'Status', label: 'Status', type: 'status' },
             { header: 'AccessRegion', label: 'Access Region', type: 'text' }
         ]),

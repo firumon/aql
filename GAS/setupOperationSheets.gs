@@ -216,10 +216,14 @@ function setup_getOperationSchemas() {
         },
         {
             resourceName: CONFIG.OPERATION_SHEETS.STOCK_MOVEMENTS,
-            headers: ['Code', 'WarehouseCode', 'StorageName', 'SKU', 'QtyChange', 'ReferenceType', 'ReferenceCode', 'Status', 'AccessRegion'].concat(commonAuditColumns),
+            headers: ['Code', 'WarehouseCode', 'StorageName', 'SKU', 'QtyChange', 'ReferenceType', 'ReferenceCode',
+                'ReferenceItemCode', 'Notes', 'MovementDate', 'Status', 'AccessRegion'].concat(commonAuditColumns),
             statusDefault: 'Active',
-            defaults: { Status: 'Active', QtyChange: 0 },
-            columnWidths: { Code: 150, WarehouseCode: 130, StorageName: 130, SKU: 150, QtyChange: 120, ReferenceType: 140, ReferenceCode: 150, Status: 100, AccessRegion: 130, CreatedAt: 170, UpdatedAt: 170, Revision: 100, CreatedBy: 140, UpdatedBy: 140 }
+            defaults: { Status: 'Active', StorageName: '_default', QtyChange: 0, Notes: '' },
+            columnWidths: {
+                Code: 150, WarehouseCode: 140, StorageName: 150, SKU: 150, QtyChange: 120, ReferenceType: 150,
+                ReferenceCode: 160, ReferenceItemCode: 170, Notes: 250, MovementDate: 130, Status: 100, AccessRegion: 130
+            }
         },
         {
             resourceName: CONFIG.OPERATION_SHEETS.WAREHOUSE_STORAGES,

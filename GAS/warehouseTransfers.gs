@@ -181,6 +181,12 @@ function writeStockMovements(movements, auth) {
     row[idx.QtyChange] = mov.QtyChange;
     row[idx.ReferenceType] = mov.ReferenceType;
     row[idx.ReferenceCode] = mov.ReferenceCode;
+    if (idx.ReferenceItemCode !== undefined) row[idx.ReferenceItemCode] = String(mov.ReferenceItemCode ?? '').trim();
+    if (idx.Notes !== undefined) row[idx.Notes] = String(mov.Notes ?? '').trim();
+    if (idx.MovementDate !== undefined) {
+      const date = typeof mov.MovementDate === 'string' ? mov.MovementDate.trim() : mov.MovementDate;
+      row[idx.MovementDate] = typeof date === 'string' && date ? date : formatDateTime24(date).slice(0, 10);
+    }
     row[idx.Status] = 'Active';
 
     applyAccessRegionOnWrite(row, idx, auth, resource.config, batchContext);
