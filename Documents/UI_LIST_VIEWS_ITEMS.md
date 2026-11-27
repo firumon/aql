@@ -583,12 +583,11 @@ To open another resource, add `resource`. The old `OutletPayments` OverdueInvoic
 `outletCode` from `outletCode` and `invoiceCode` from `code`. Its Outlets view maps
 `outletCode` from `code`.
 
-Outlet Consumptions uses `actions: false` on all five seeded lists. Its Invoiceable
-rows open Add for `OutletConsumptionInvoices`. The target maps `outletCode` from
-`OutletCode` and `consumptionCode` from `Code`. The invoice add page uses these
-query values to preselect the outlet and consumption. Its outlet picker reapplies
-the chosen consumption after loading its data. No invoice is saved by the row click.
-The other list targets keep their own settings.
+In `OutletConsumptions`, the seeded **Invoiceable** list leaves out `target` and
+sets `actions: false`. Clicking a row opens **View** for that consumption if you
+can read it. You can open **View** even if you cannot create invoices.
+If you can create an invoice, **Create Invoice** on **View** opens the invoice
+form with the outlet and consumption already picked.
 
 At click time, the target reads each path with `readField`. A direct field such as `Progress`
 and a relation path such as `$outlet.Code` both work. It sends the values as `params.query` to
