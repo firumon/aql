@@ -11,24 +11,26 @@ const NODE = 'OutletConsumptions'
 
 const text = (value) => (value == null ? '' : String(value).trim())
 
-// The route's ONE hydration point (§13.7). Imported by a single card, because a composable
-// three cards call would mount the cascade three times.
 export function useConsumptionCancelSeed () {
   const context = useConsumptionCancelContext()
-  const { pageState, record, invoice, linkedRestocks, sources } = context
+  const { pageState, record, invoice, linkedRestocks, gate, sources } = context
   const { user } = useAuth()
 
   onMounted(() => {
     Object.values(sources).forEach((resource) => resource.reload())
   })
 
-  // The rows land in stages, so the cascade is rebuilt as they arrive. The typed reason and
-  // any toggle the operator already moved are carried across each rebuild.
   watch(
-    [record, sources.returns.items, sources.consumptionItems.items, sources.outletMovements.items],
+    [record, () => gate.value.allowed, sources.returns.items, sources.consumptionItems.items, sources.outletMovements.items],
     () => {
+      if (!pageState || pageState.meta.submitting) return
+
       const row = record.value
-      if (!pageState || !row || !text(row.Code)) return
+      if (!row || !text(row.Code)) return
+      if (!gate.value.allowed) {
+        pageState.resetForResource(NODE)
+        return
+      }
 
       const inputs = {
         record: row,
@@ -40,8 +42,6 @@ export function useConsumptionCancelSeed () {
         actorName: user.value?.name || user.value?.email || ''
       }
 
-      // A rebuild must not undo a toggle the operator just moved, so an answered one wins
-      // over the stance its leg would open with.
       const answered = Object.values(CONSUMPTION_CANCEL_CONTROL).reduce((kept, control) => {
         const value = pageState.getControls(control, null, NODE)
         if (value !== null) kept[control] = value === true
