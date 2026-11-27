@@ -1125,8 +1125,8 @@ function validateRequiredFields(row, idx, requiredHeaders, resourceName) {
     const headerIdx = idx[header];
     if (headerIdx === undefined) return;
 
-    const value = (row[headerIdx] || '').toString().trim();
-    if (!value) {
+    const value = row[headerIdx];
+    if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) {
       throw new Error(resourceName + ': ' + header + ' is required');
     }
   });
