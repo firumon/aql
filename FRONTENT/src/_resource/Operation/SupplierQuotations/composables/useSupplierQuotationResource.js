@@ -40,20 +40,20 @@ export function useSupplierQuotationResource () {
       const itemsByQuotation = new Map()
       const activeItemsByQuotation = new Map()
       const activeItemsByRfqItem = new Map()
-      const itemsByQuotationAndRfqItem = new Map()
+      const savedItemsByQuotation = new Map()
 
       for (const item of record.enriched(ITEMS_RESOURCE)) {
         const parent = item.SupplierQuotationCode
         addToIndex(itemsByQuotation, parent, item)
-        if (parent && item.RFQItemCode) {
-          if (!itemsByQuotationAndRfqItem.has(parent)) itemsByQuotationAndRfqItem.set(parent, new Map())
-          itemsByQuotationAndRfqItem.get(parent).set(item.RFQItemCode, item)
-        }
         if (!isQuotedItem(item)) continue
+        if (parent && item.Code) {
+          if (!savedItemsByQuotation.has(parent)) savedItemsByQuotation.set(parent, new Map())
+          savedItemsByQuotation.get(parent).set(item.RFQItemCode || item.SKU, item)
+        }
         addToIndex(activeItemsByQuotation, parent, item)
         addToIndex(activeItemsByRfqItem, item.RFQItemCode, item)
       }
-      return { itemsByQuotation, activeItemsByQuotation, activeItemsByRfqItem, itemsByQuotationAndRfqItem }
+      return { itemsByQuotation, activeItemsByQuotation, activeItemsByRfqItem, savedItemsByQuotation }
     })
 
     return {
@@ -67,7 +67,7 @@ export function useSupplierQuotationResource () {
       quotationsOfSupplier: code => quotationIndex.value.quotationsBySupplier.get(textOrRef(code)) || EMPTY,
       participatingQuotationsOf: code => quotationIndex.value.participatingByRfq.get(textOrRef(code)) || EMPTY,
       quotationItemsOf: code => itemIndex.value.activeItemsByQuotation.get(textOrRef(code)) || EMPTY,
-      savedItemsByRfqItem: code => itemIndex.value.itemsByQuotationAndRfqItem.get(textOrRef(code)) || EMPTY_MAP,
+      savedItems: code => itemIndex.value.savedItemsByQuotation.get(textOrRef(code)) || EMPTY_MAP,
       quotationsItemsForRfqItem: code => itemIndex.value.activeItemsByRfqItem.get(textOrRef(code)) || EMPTY
     }
   })

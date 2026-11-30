@@ -7,8 +7,8 @@
  * pendingSupplierReplies: suppliers still due to answer on running RFQs.
  * unquotedItems: count of RFQ lines with no quote yet.
  * shortQuantityItems: count of RFQ lines where every quote is short.
- * nearlyExpiring: count of in-flight quotes ending within seven days on running RFQs.
- * expiredWithoutDecision: count of expired received quotes on running RFQs.
+ * nearlyExpiring: count of in-flight direct quotes and quotes on running RFQs ending within seven days.
+ * expiredWithoutDecision: count of expired received direct quotes and quotes on running RFQs.
  * expiredWithoutPO: count of all expired in-flight quotes.
  * nearlyExpiringRows: source rows for the ExpiringSoon tab.
  * expiredWithoutDecisionRows: source rows for the ExpiredWithoutDecision tab.
@@ -20,6 +20,7 @@
  */
 import { computed, onScopeDispose, ref } from 'vue'
 import { useRecord } from 'src/composables/resources/useRecord'
+import { useResourceConfig } from 'src/composables/resources/useResourceConfig'
 import { decorateRow } from 'src/utils/appHelpers'
 import { addDays, startOfDay } from 'src/utils/dateHelpers'
 import { useCurrencyResource } from 'src/_resource/Master/Currencies/composables/useCurrencyResource'
@@ -40,8 +41,9 @@ export function useSupplierQuotationPulse () {
     const { getSupplier } = useSupplierResource()
     const rfq = useRFQResource()
     const rfqState = useRFQProgress()
-    const sentRFQs = computed(() => record.enriched('RFQs').filter(row =>
-      rfqState.isActiveRow(row) && row.Status === 'Active' && rfqState.progressOf(row) === SENT))
+    const { allowed } = useResourceConfig('RFQs')
+    const sentRFQs = computed(() => allowed('read') ? record.enriched('RFQs').filter(row =>
+      rfqState.isActiveRow(row) && row.Status === 'Active' && rfqState.progressOf(row) === SENT) : [])
     const day = ref(startOfDay(new Date()))
 
     if (typeof window !== 'undefined') {
@@ -92,11 +94,12 @@ export function useSupplierQuotationPulse () {
         if (state === RECEIVED) received++
         if (state === CANCELLED || state === REJECTED) continue
         const isRunning = sentCodes.has(row.RFQCode)
+        const trackExpiry = isRunning || !row.RFQCode
         if (IN_FLIGHT_STATES.includes(state)) {
           if (isExpired(row)) {
             expiredWithoutPO++
-            if (isRunning && state === RECEIVED) expiredWithoutDecisionRows.push(row)
-          } else if (isRunning && isNearlyExpiring(row, 7)) nearlyExpiringRows.push(row)
+            if (trackExpiry && state === RECEIVED) expiredWithoutDecisionRows.push(row)
+          } else if (trackExpiry && isNearlyExpiring(row, 7)) nearlyExpiringRows.push(row)
         }
         if (!isRunning) continue
         for (const item of quotationItemsOf(row.Code)) {

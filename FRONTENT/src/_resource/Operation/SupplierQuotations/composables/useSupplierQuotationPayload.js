@@ -1,17 +1,26 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns'
+import { useRecord } from 'src/composables/resources/useRecord'
 import { resourceRow, useResourceConfig } from 'src/composables/resources/useResourceConfig'
 import { addDays, parseAnyDate, toDateOnly } from 'src/utils/dateHelpers'
-import { textOrRef } from 'src/utils/appHelpers'
+import { batchRef, textOrRef } from 'src/utils/appHelpers'
+import { stampFields } from 'src/utils/workflowStamp'
 import {
   DRAFT, ASSIGNED, SENT, SUPPLIER_ASSIGNED, SUPPLIER_SENT, SUPPLIER_RESPONDED
 } from 'src/_resource/Operation/RFQs/composables/useRFQProgress'
 import { RESOURCE_NAME as RFQS } from 'src/_resource/Operation/RFQs/composables/useRFQResource'
 import { buildSupplierRespondedNodes } from 'src/_resource/Operation/RFQs/composables/useRFQPayload'
-import { buildProcurementProgressNode } from 'src/_resource/Operation/Procurements/composables/useProcurementPayload'
+import {
+  buildProcurementCancelNode, buildProcurementCreateNode, buildProcurementProgressNode, PROCUREMENT_REF_PATH
+} from 'src/_resource/Operation/Procurements/composables/useProcurementPayload'
 import { QUOTATIONS_RECEIVED } from 'src/_resource/Operation/Procurements/composables/useProcurementProgress'
+import {
+  RESOURCE_NAME as PROCUREMENTS, useProcurementResource
+} from 'src/_resource/Operation/Procurements/composables/useProcurementResource'
+import { usePurchaseOrderResource } from 'src/_resource/Operation/PurchaseOrders/composables/usePurchaseOrderResource'
+import { parseCodes } from 'src/_resource/Operation/PurchaseOrders/composables/usePurchaseOrderProgress'
 import { RESOURCE_NAME, ITEMS_RESOURCE, useSupplierQuotationResource } from './useSupplierQuotationResource'
 import {
-  VERIFIED, SELECTED, QUOTATION_ACTIONS, ITEM_FULFILLMENT_OPTIONS,
+  RECEIVED, VERIFIED, SELECTED, CANCELLED, QUOTATION_ACTIONS, ITEM_FULFILLMENT_OPTIONS,
   PROGRESS_STAMP_PREFIX, isActiveRow, isEditable, isItemAvoided, progressOf, canQuotationAction
 } from './useSupplierQuotationProgress'
 import { isQuotedItem, quotationFulfillment, quotationTotals } from './useSupplierQuotationTotals'
@@ -82,8 +91,8 @@ export function buildQuotationHeaderRecord (form = {}, { items = [], sourceItems
   const partial = header.PartialQuoting
   return resourceRow(RESOURCE_NAME, header, {
     PartialQuoting: partial == null || partial === '' ? 'No' : partial,
-    RequirementFulfillment: writeRequirementFulfillment(header.RequirementFulfillment, requirements),
-    ...quotationFulfillment(sourceItems, items),
+    RequirementFulfillment: header.RFQCode ? writeRequirementFulfillment(header.RequirementFulfillment, requirements) : '',
+    ...quotationFulfillment(header.RFQCode ? sourceItems : [], items),
     ...quotationTotals(header, items)
   })
 }
@@ -100,7 +109,7 @@ export function buildQuotationItemRecord (item = {}, {
   return resourceRow(ITEMS_RESOURCE, {
     ...(saved?.Code ? { Code: saved.Code } : {}),
     ...(parentCode ? { SupplierQuotationCode: parentCode } : {}),
-    RFQItemCode: sourceItem.Code, SKU: sourceItem.SKU, UOM: sourceItem.UOM,
+    RFQItemCode: sourceItem.Code || '', SKU: sourceItem.SKU ?? row.SKU, UOM: sourceItem.UOM ?? row.UOM,
     SupplierItemCode: row.SupplierItemCode ?? '',
     TaxCode: Object.hasOwn(item, 'TaxCode') ? (item.TaxCode ?? '') : (saved ? (saved.TaxCode ?? '') : defaultTaxCode),
     Description: row.Description ?? sourceItem.Description ?? '',
@@ -108,34 +117,38 @@ export function buildQuotationItemRecord (item = {}, {
     MOQ: nonNegative(moq) ? Number(moq) : moq,
     Avoided: row.Avoided ?? '',
     Rate: nonNegative(row.Rate) ? Number(row.Rate) : row.Rate,
-    QualityFulfillment: row.QualityFulfillment ?? '', DeliveryFulfillment: row.DeliveryFulfillment ?? '',
+    QualityFulfillment: sourceItem.Code ? (row.QualityFulfillment ?? '') : '',
+    DeliveryFulfillment: sourceItem.Code ? (row.DeliveryFulfillment ?? '') : '',
     Remarks: row.Remarks ?? '',
     _action: saved?.Code ? 'update' : 'create'
   })
 }
 
 export function validateQuotationDraft ({
-  form = {}, record = form, items = [], quotation = null, rfq = null, supplierRow = null, sourceItems = [], moqItem = null
+  form = {}, record = form, items = [], quotation = null, rfq = null, supplierRow = null, supplier = null, sourceItems = [],
+  moqItem = null
 } = {}) {
   if (moqItem) {
     if (!nonNegative(moqItem.MOQ)) return 'MOQ must be a number of zero or more.'
     const quantity = entryNumber(moqItem.Quantity)
     return quantity > 0 && entryNumber(moqItem.MOQ) > quantity ? 'MOQ cannot be more than the quantity.' : ''
   }
+  const linked = Boolean(record.RFQCode)
   if (quotation) {
     if (!isEditable(quotation)) return 'Only an active received quotation can be changed.'
-    if (['ProcurementCode', 'RFQCode', 'RFQSupplierCode', 'SupplierCode'].some(key => record[key] !== quotation[key])) {
+    if (['ProcurementCode', 'RFQCode', 'RFQSupplierCode', 'SupplierCode'].some(key => text(record[key]) !== text(quotation[key]))) {
       return 'The RFQ and supplier cannot be changed on a saved quotation.'
     }
-  } else {
+  } else if (linked) {
     if (!canCaptureOnRfq(rfq) || rfq.Code !== record.RFQCode) return 'Choose an active assigned or sent RFQ.'
     if (!canCaptureFromSupplier(supplierRow, rfq.Code) || supplierRow.Code !== record.RFQSupplierCode ||
       supplierRow.SupplierCode !== record.SupplierCode) return 'Choose an active supplier on this RFQ.'
     if (record.ProcurementCode !== rfq.ProcurementCode) return 'Use the procurement linked to the RFQ.'
-  }
+  } else if (!isActiveRow(supplier) || supplier.Code !== record.SupplierCode) return 'Choose an active supplier.'
 
   const { requiredHeaders } = useResourceConfig(RESOURCE_NAME)
-  for (const header of requiredHeaders.value || []) {
+  for (const header of new Set([...requiredHeaders.value, 'SupplierCode', 'Currency'])) {
+    if (!linked && ['RFQCode', 'RFQSupplierCode'].includes(header)) continue
     if (!text(record[header])) return `${header} is required.`
   }
   if (!parseAnyDate(record.Date)) return 'Enter a valid quotation date.'
@@ -146,11 +159,11 @@ export function validateQuotationDraft ({
   const seen = new Set()
   for (const item of items) {
     if (item?._action === 'deactivate') continue
-    if (!isQuotedItem(item) || !required.has(item.RFQItemCode) || !text(item.SKU) || !text(item.UOM)) {
-      return 'Each quoted line needs an active RFQ item, SKU, and UOM.'
-    }
-    if (seen.has(item.RFQItemCode)) return 'Quote each RFQ item only once.'
-    seen.add(item.RFQItemCode)
+    if (!isQuotedItem(item) || !text(item.SKU) || !text(item.UOM)) return 'Each quoted line needs a SKU and UOM.'
+    if (linked && !required.has(item.RFQItemCode)) return 'Each quoted line needs an active RFQ item.'
+    const key = linked ? item.RFQItemCode : item.SKU
+    if (seen.has(key)) return linked ? 'Quote each RFQ item only once.' : 'Quote each SKU only once.'
+    seen.add(key)
     if (!nonNegative(item.Quantity) || !nonNegative(item.Rate)) return 'Quantity and rate must be numbers of zero or more.'
     const moqError = validateQuotationDraft({ moqItem: item })
     if (moqError) return moqError
@@ -165,28 +178,38 @@ export function validateQuotationDraft ({
 export function buildQuotationCaptureSideNodes ({ rfq, supplierRow, procurement, actorName = '' } = {}) {
   if (!canCaptureOnRfq(rfq) && !(isActiveRow(rfq) && progressOf(rfq) === DRAFT)) return []
   if (!canCaptureFromSupplier(supplierRow, rfq.Code)) return []
-  const nodes = buildSupplierRespondedNodes({ supplierRow, actorName })
+  const nodes = buildSupplierRespondedNodes({ supplierRow, actorName }).flatMap(node => node.records.map(record => {
+    const { requiredHeaders } = useResourceConfig(node.resource)
+    const required = Object.fromEntries(requiredHeaders.value.map(header => [header, supplierRow[header]]))
+    return { resource: node.resource, code: supplierRow.Code, record: { ...required, ...record }, permissions: node.permissions }
+  }))
   if (rfq?.Code && [DRAFT, ASSIGNED].includes(progressOf(rfq))) {
+    const { requiredHeaders } = useResourceConfig(RFQS)
+    const required = Object.fromEntries(requiredHeaders.value.map(header => [header, rfq[header]]))
     nodes.push({
-      resource: RFQS, code: rfq.Code, record: { Progress: SENT },
+      resource: RFQS, code: rfq.Code, record: { ...required, Progress: SENT },
       permissions: { update: 'You are not allowed to update this RFQ.' }
     })
   }
   const procurementNode = procurement?.Code === rfq.ProcurementCode
     ? buildProcurementProgressNode(procurement, QUOTATIONS_RECEIVED) : null
-  if (procurementNode) nodes.push(procurementNode)
+  if (procurementNode) {
+    const { requiredHeaders } = useResourceConfig(PROCUREMENTS)
+    const required = Object.fromEntries(requiredHeaders.value.map(header => [header, procurement[header]]))
+    nodes.push({ ...procurementNode, record: { ...required, ...procurementNode.record } })
+  }
   return nodes
 }
 
-const draftItems = (items, sourceItems, savedItems, parentCode) => {
+const draftItems = (items, sourceItems, savedItems, parentCode, linked) => {
   const source = new Map(sourceItems.filter(isActiveRow).map(row => [row.Code, row]))
   const seen = new Set()
   const drafts = []
 
   for (const item of items) {
-    if (item?._action === 'deactivate') continue
-    const code = item?.RFQItemCode
-    if (!source.has(code)) {
+    if (!item || item._action === 'deactivate') continue
+    const code = linked ? item?.RFQItemCode : item?.SKU
+    if (linked && !source.has(code)) {
       drafts.push(item)
       continue
     }
@@ -196,41 +219,51 @@ const draftItems = (items, sourceItems, savedItems, parentCode) => {
     }))
   }
   for (const saved of savedItems.values()) {
-    if (isQuotedItem(saved) && !seen.has(saved.RFQItemCode)) drafts.push({ Code: saved.Code, _action: 'deactivate' })
+    if (isQuotedItem(saved) && !seen.has(linked ? saved.RFQItemCode : saved.SKU)) {
+      drafts.push({ Code: saved.Code, _action: 'deactivate' })
+    }
   }
   return drafts
 }
 
 function quotationDraftNodes ({
   record = {}, items = [], quotation = null, sourceItems = [], requirements = [],
-  rfq = null, supplierRow = null, procurement = null, actorName = '', savedItems = null
+  rfq = null, supplierRow = null, supplier = null, procurement = null, actorName = '', actorRole = '', savedItems = null,
+  verifyOnCreate = false, verificationComment = ''
 } = {}, requireValid = false) {
   if (quotation && !isEditable(quotation)) return invalid('Only an active received quotation can be changed.')
 
   const code = quotation?.Code
-  const saved = savedItems || (code ? useSupplierQuotationResource().savedItemsByRfqItem(code) : new Map())
-  const lines = draftItems(items, sourceItems, saved, code)
+  const rfqCode = quotation?.RFQCode ?? record.RFQCode ?? ''
+  const saved = savedItems || (code ? useSupplierQuotationResource().savedItems(code) : new Map())
+  const lines = draftItems(items, sourceItems, saved, code, Boolean(rfqCode))
   const defaults = quotation || resourceRow(RESOURCE_NAME)
+  const verify = !code && verifyOnCreate && useResourceConfig(RESOURCE_NAME).allowed('Verify')
+  const verification = code ? {} : verify ? stampFields(PROGRESS_STAMP_PREFIX[VERIFIED], actorName, verificationComment)
+    : { ProgressVerifiedAt: '', ProgressVerifiedBy: '', ProgressVerifiedComment: '' }
+  if (verify && record.Progress === VERIFIED && record.ProgressVerifiedAt) verification.ProgressVerifiedAt = record.ProgressVerifiedAt
   const links = {
-    RFQCode: quotation?.RFQCode ?? record.RFQCode ?? '',
-    ProcurementCode: quotation?.ProcurementCode ?? rfq?.ProcurementCode ?? '',
-    RFQSupplierCode: quotation?.RFQSupplierCode ?? record.RFQSupplierCode ?? '',
-    SupplierCode: quotation?.SupplierCode ?? supplierRow?.SupplierCode ?? '',
+    RFQCode: rfqCode,
+    ProcurementCode: quotation?.ProcurementCode ?? (rfqCode ? rfq?.ProcurementCode ?? '' : batchRef(PROCUREMENT_REF_PATH)),
+    RFQSupplierCode: rfqCode ? (quotation?.RFQSupplierCode ?? record.RFQSupplierCode ?? '') : '',
+    SupplierCode: quotation?.SupplierCode ?? (rfqCode ? supplierRow?.SupplierCode ?? '' : record.SupplierCode ?? ''),
     Username: quotation?.Username || record.Username || actorName,
-    Progress: defaults.Progress, Status: defaults.Status
+    Progress: code ? defaults.Progress : verify ? VERIFIED : RECEIVED, Status: defaults.Status,
+    ...verification
   }
   if (code) links.Code = code
 
   const header = buildQuotationHeaderRecord(record, { items: lines, sourceItems, requirements, links })
   const primary = {
     resource: RESOURCE_NAME, ...(code ? { code } : {}),
-    record: header, children: lines.length ? [{ resource: ITEMS_RESOURCE, records: lines }] : [],
-    permissions: code ? UPDATE : CREATE
+    record: header, children: [{ resource: ITEMS_RESOURCE, records: lines }],
+    permissions: code ? UPDATE : verify ? { ...CREATE, verify: 'You are not allowed to verify this quotation.' } : CREATE
   }
 
-  const problem = validateQuotationDraft({ record: header, items: lines, quotation, rfq, supplierRow, sourceItems })
+  const problem = validateQuotationDraft({ record: header, items: lines, quotation, rfq, supplierRow, supplier, sourceItems })
   if (requireValid && problem) return invalid(problem)
   if (code || problem) return [primary]
+  if (!rfqCode) return [buildProcurementCreateNode({ progress: QUOTATIONS_RECEIVED, actorName, actorRole }), primary]
   return [primary, ...buildQuotationCaptureSideNodes({ rfq, supplierRow, procurement, actorName })]
 }
 
@@ -269,7 +302,27 @@ export function buildQuotationActionNode (quotation, action, comment = '') {
 
 export const buildQuotationVerifyNode = (quotation, comment) => buildQuotationActionNode(quotation, 'Verify', comment)
 export const buildQuotationRejectNode = (quotation, comment) => buildQuotationActionNode(quotation, 'Reject', comment)
-export const buildQuotationCancelNode = (quotation, comment) => buildQuotationActionNode(quotation, 'Cancel', comment)
+export function buildQuotationCancelNode (quotation, comment, actorName = '') {
+  const primary = buildQuotationActionNode(quotation, 'Cancel', comment)
+  if (Array.isArray(primary)) return primary
+  const code = quotation.ProcurementCode
+  if (quotation.RFQCode || !code) return [primary]
+
+  const { allowed, requiredHeaders } = useResourceConfig(PROCUREMENTS)
+  const procurement = allowed('read') ? useProcurementResource().getProcurement(code) : null
+  if (!procurement || !allowed('update', PROCUREMENTS, procurement)) return [primary]
+
+  const quotes = useRecord().recordsBy(RESOURCE_NAME, 'ProcurementCode', code)
+  const { activeOrders } = usePurchaseOrderResource()
+  if (quotes.some(row => row.Code !== quotation.Code && isActiveRow(row) && progressOf(row) !== CANCELLED) ||
+    activeOrders.value.some(row => progressOf(row) !== CANCELLED &&
+      parseCodes(row.ProcurementCodes || row.ProcurementCode).includes(code))) return [primary]
+
+  const node = buildProcurementCancelNode(procurement, { actorName, comment })
+  if (!node) return [primary]
+  const required = Object.fromEntries(requiredHeaders.value.map(header => [header, procurement[header]]))
+  return [primary, { ...node, record: { ...required, ...node.record } }]
+}
 export const buildQuotationSelectNode = quotation => buildQuotationActionNode(quotation, 'Select')
 export const buildQuotationDeselectNode = quotation => buildQuotationActionNode(quotation, 'Deselect')
 export const buildQuotationCloseNode = (quotation, comment) => buildQuotationActionNode(quotation, 'Close', comment)

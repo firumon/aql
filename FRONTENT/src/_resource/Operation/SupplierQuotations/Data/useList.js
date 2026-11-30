@@ -5,8 +5,8 @@
  * Verified: active verified quotes.
  * Selected: active selected quotes.
  * POGenerated: active quotes with a purchase order.
- * ExpiringSoon: in-flight quotes ending within seven days on running RFQs.
- * ExpiredWithoutDecision: expired received quotes on running RFQs.
+ * ExpiringSoon: in-flight direct quotes and quotes on running RFQs ending within seven days.
+ * ExpiredWithoutDecision: expired received direct quotes and quotes on running RFQs.
  * Done: closed, rejected and cancelled quotes, newest first by settled date.
  * AllFulfilledQuotes: active quotes with all four fulfillment fields set to Yes, excluding cancelled quotes.
  * RunningItems: request totals and best unit prices by SKU.
@@ -42,7 +42,7 @@ function present (rows, direction = 'asc') {
     const progress = progressOf(row)
     const days = daysToExpiry(row)
     const displayExpiryLabel = !Number.isFinite(days) ? '' : days < 0 ? 'Expired' : days === 0 ? 'Expires today' : `Expires in ${days}d`
-    const displayFulfillmentSummary = [
+    const displayFulfillmentSummary = !row.RFQCode ? 'Direct Quotation' : [
       ['Items', row.ItemFulfillment], ['Qty', row.QuantityFulfillment],
       ['Delivery', row.DeliveryFulfillment], ['Quality', row.QualityFulfillment]
     ].map(([label, value]) => `${({ Yes: '✅', No: '❌', Partial: '⚠️' })[value] || '—'} ${label}`).join(', ')
@@ -50,8 +50,9 @@ function present (rows, direction = 'asc') {
     const stamp = stampOf(row, prefix)
     return decorateRow(row, {
       displayProgressLabel: progressLabel(progress),
+      displaySourceCode: row.RFQCode || row.Code,
       displayQuotationDate: displayDate(row.Date || row.CreatedAt),
-      displayQuotedTotal: row.ItemFulfillment === 'Yes' && row.QuantityFulfillment === 'Yes'
+      displayQuotedTotal: (!row.RFQCode || (row.ItemFulfillment === 'Yes' && row.QuantityFulfillment === 'Yes'))
         ? _C(normalizeNumber(row.TotalAmount), true, row.Currency, row.Currency) : '',
       displayExpiryLabel,
       displayFulfillmentSummary,

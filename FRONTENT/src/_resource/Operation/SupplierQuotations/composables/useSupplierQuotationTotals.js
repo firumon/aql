@@ -27,7 +27,7 @@ export const chargeBreakdown = value => Object.entries(parseCharges(value))
 const sumCharges = charges => Object.values(charges).reduce((sum, amount) => sum + amount, 0)
 export const extraChargesTotal = value => sumCharges(parseCharges(value))
 
-export const isQuotedItem = item => isActiveRow(item) && item._action !== 'deactivate' && Boolean(item.RFQItemCode)
+export const isQuotedItem = item => isActiveRow(item) && item._action !== 'deactivate' && Boolean(item.SKU)
 export const lineTotal = (item = {}) => normalizeNumber(item.Quantity) * normalizeNumber(item.Rate)
 export const itemSubtotal = (items = []) => items.reduce((sum, row) => sum + (isQuotedItem(row) ? lineTotal(row) : 0), 0)
 
@@ -48,6 +48,7 @@ export const quotationTotal = (quotation, items) => quotationTotals(quotation, i
 const fulfillmentOf = (met, count) => !met ? 'No' : met === count ? 'Yes' : 'Partial'
 
 export function quotationFulfillment (rfqItems = [], items = []) {
+  if (!rfqItems.length) return { ItemFulfillment: '', QuantityFulfillment: '', DeliveryFulfillment: '', QualityFulfillment: '' }
   const required = new Map(rfqItems.filter(isActiveRow).map(row => [row.Code, row]))
   const quoted = new Map()
   for (const row of items) {
