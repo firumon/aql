@@ -230,11 +230,28 @@ The `RFQSuppliers` View shows `PageHeader`, `SupplierTimeline`, and `Requirement
 
 A supplier may send more than one quote for the same RFQ. An active supplier row can be `ASSIGNED`, `SENT`, or `RESPONDED` when a quote is entered. The first saved quote moves the supplier to `RESPONDED` and records who saved it and when. For a reply before sending was logged, the send comment says it was inferred and the unknown `SentDate` stays blank. The RFQ can move from `ASSIGNED` to `SENT`. If a supplier declines to quote, set the `RFQSuppliers` row to `CANCELLED` and save the reason in `ProgressCancelledComment`.
 
-Quotes start in `RECEIVED`. Only active quotes at that step can be edited. On Add, choose an assigned or sent RFQ and an active supplier. On Edit, the saved RFQ and supplier stay fixed. Set the quote date and either Validity Days or Valid Until Date. The app saves Valid Until Date. Enter the quoted items, charges, and raw answers for requirements with a weight above zero. Review the quote before submitting.
+On Add, choose an active supplier. If you have RFQ read access, you can pick an assigned or sent RFQ.
+With an RFQ, choose a supplier from that RFQ. Enter the quoted items and answer any requirements with
+a weight above zero. You can clear the RFQ to enter a direct quote.
+
+For a direct quote, leave RFQ blank and choose an active supplier from the supplier list. The supplier's
+currency fills in when set. You can change it. Pick SKUs in **Quoted Items**. Each SKU gets one line.
+Fill in the quantity, MOQ, net rate, and any other item details. Set the charges and check the total.
+Step 2 goes straight to Review. Saving creates a linked procurement at `QUOTATIONS_RECEIVED` in
+the same batch. The direct quote keeps its RFQ, requirement, and fulfillment fields blank.
+
+Set the quote date and either **Validity Days** or **Valid Until Date**. The app saves **Valid Until Date**.
+On Review, users with `SupplierQuotations:Verify` see **Mark as Verified**. It starts on for both linked
+and direct quotes. You can add a verification comment. With the switch on, the quote saves as
+`VERIFIED` with the user, time, and comment. With the switch off, or without that access, it saves
+as `RECEIVED` and the verification fields stay blank.
+
+You can edit an active `RECEIVED` quote. The saved RFQ and supplier stay fixed. On a direct quote,
+add or remove SKUs in **Quoted Items**. Removing a saved line makes it inactive.
 
 - **Partial Quoting** starts at No. Set it to Yes if the supplier allows the buyer to choose only some quoted items.
 - **Quote Total** is where you edit Discount Amount, Tax Amount, Recoverable Tax, and extra charges.
-- **Fulfillment** shows four chips for Item, Quantity, Delivery, and Quality. A check means Yes,
+- For RFQ-linked quotes, **Fulfillment** shows four chips for Item, Quantity, Delivery, and Quality. A check means Yes,
   a cross means No, and a warning means Partial or a missing value.
 - **Summary** shows the read-only amounts and total. Recoverable Tax appears after Tax in Summary,
   Review, and the saved quote. The quote total uses the full Tax Amount.
@@ -262,11 +279,19 @@ ticked `SELECTED` quote moves to `PO_GENERATED` as soon as the PO is saved.
 | Deselect | `SELECTED` | `VERIFIED` | Confirm |
 | Close | `RECEIVED`, `VERIFIED`, or `SELECTED` | `CLOSED` | Optional comment |
 
+**Select** and **Deselect** open a confirmation popup on the quote view. It shows the
+supplier, currency, total, and quoted items. It also shows the RFQ code for a linked quote.
+
 The schema has fields for the actor, time, and comment for Verified, Selected, Rejected, Cancelled, and Closed.
+When you cancel a direct quote, the app also cancels its procurement if it can update the procurement
+and no other active, non-cancelled quote or purchase order uses it.
 
 #### Supplier Quotations Index
 
-The overview shows **Pending Received**, **Pending Supplier Replies**, **Unquoted Items Yet**, and **Short-Quantity Items**. The expiry panel shows nearly expiring quotes, expired quotes without a decision, and expired quotes without a PO.
+The overview shows **Pending Received**. Users with RFQ read access also see **Pending Supplier Replies**,
+**Unquoted Items Yet**, **Short-Quantity Items**, and **RFQ Quotation Progress**. The expiry panel includes
+direct quotes. It shows nearly expiring quotes, expired received quotes without a decision, and expired
+quotes without a PO. A direct quote shows its own code and total in the list.
 
 The list has 11 tabs in this order: Received, Verified, Selected, PO Generated, Expiring in 7 Days, Expired Without Decision, Done, All Fulfilled Quotes, Running Items, Unquoted Items, and Short Quantity Items. The first eight show quotes. Open a quote to see its items, totals, requirement answers, and workflow. The last three show item counts and quantities in rows that stay on the list when clicked. See [the list settings](UI_LIST_VIEWS_ITEMS.md#supplier-quotations-seed-settings).
 
@@ -327,12 +352,15 @@ for the fields and list seed.
 
 #### Add an order
 
-1. **Choose quotes.** The supplier list shows suppliers with an active `SELECTED` quote
-   that has at least one accepted item. An accepted item has an active or blank status
-   and no `Avoided` mark. Pick a supplier, then tick the quotes to use. The first quote sets the currency.
+1. **Choose a supplier.** The supplier list shows all active suppliers. With quotation read access,
+   suppliers with quotes ready to order come first. Pick a supplier. If the supplier has an active
+   `SELECTED` quote with an accepted item, **Available Quotations** appears. An accepted item has an
+   active or blank status and no `Avoided` mark. You can tick the quotes to use. The first quote sets the currency.
    All ticked quotes must have the same supplier and currency. See the combined items and set
-   the ship-to warehouse, expected delivery date, and remarks. The warehouse is required and
-   starts with the linked RFQ warehouse. The first ticked quote with a Lead time of zero
+   the ship-to warehouse, expected delivery date, and remarks. Leave the quotes unticked for a direct order.
+   For a direct order, the currency starts with the supplier's currency or the company default.
+   You can change it. The warehouse is required. When a quote has a linked RFQ, the form uses its
+   warehouse as the starting choice. The first ticked quote with a Lead time of zero
    or more days fills in the expected delivery date and Delivery Days. The form rounds the
    lead time to a whole day and adds it to today. When you change your quote picks, the
    form updates both fields or clears them if no ticked quote has a valid Lead time.
@@ -341,7 +369,11 @@ for the fields and list seed.
    your quote picks. Clearing either box clears both. Step 1 shows
    field errors after you use the field or click **Next**. The order date starts as today
    and the user starts as the signed-in user.
-2. **Check items and amounts.** Accepted quote lines merge only when `SKU`, `Rate`, `TaxCode`,
+2. **Check items and amounts.** For a direct order, pick SKUs in **Order Items**. Each SKU gets one line.
+   Enter a quantity above zero and a rate of zero or more. You can set the supplier item code,
+   tax code, description, and remarks. The tax code starts with the SKU's tax code when set.
+   The **PO Financials** fields are open for direct orders.
+   When you use quotes, accepted lines merge only when `SKU`, `Rate`, `TaxCode`,
    and `SupplierItemCode` all match. A merge adds their quantities and joins their source
    codes in `SupplierQuotationItemCodes` as CSV. Any difference keeps the lines apart.
    `Rate`, `SKU`, `UOM`, and `SupplierItemCode` are read-only. Users can change `Quantity`,
@@ -380,11 +412,14 @@ and save. Fields stay open if an amount needs fixing. Each amount must be zero o
 
 Saving the PO moves each ticked `SELECTED` quote to `PO_GENERATED` right away.
 Linked procurements move to `PO_ISSUED`.
+A direct order creates its own linked procurement at `PO_ISSUED` in the same batch.
 
 #### Edit and view an order
 
 Only an active `CREATED` order can be edited. The supplier and linked quotes are fixed.
-Users can edit the other order details, lines, amounts, and terms. Click **Save** on the
+On a direct order, you can also change the currency, add or remove SKUs, and edit each
+line's rate and supplier item code. Removing a saved line makes it inactive. The direct
+order's Review and View omit the linked quotations row. Click **Save** on the
 review step to keep the changes. The order view shows separate **Order Items** and
 **Order Totals** cards. It also shows the order details, agreed terms and internal notes
 when present, and the order timeline. Each item shows its supplier item code and tax
@@ -425,6 +460,8 @@ When a PO is cancelled:
 - Linked `CLOSED` RFQs reopen as `SENT`.
 - Linked procurements go from `PO_ISSUED` back to `QUOTATIONS_RECEIVED` when no other active
   PO with progress other than `CANCELLED` links to them.
+- For a direct PO, the linked procurement is cancelled with the order's reason if no other active,
+  non-cancelled PO, supplier quote, or RFQ uses it.
 
 The RFQ cancel check uses the PO's `ProcurementCodes` and `SupplierQuotationCodes` CSV links.
 `SUPPLIER_CONFIRMED` is the handoff to receiving. The later receiving and goods receipt

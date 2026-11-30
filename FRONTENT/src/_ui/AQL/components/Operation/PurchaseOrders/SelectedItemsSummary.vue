@@ -1,5 +1,5 @@
 <template>
-  <div v-if="visible" :class="gutterClass">
+  <div v-if="visible && !form.direct && form.canReadQuotes" :class="gutterClass">
     <SectionDividerLabel label="Selected Items Summary" />
     <q-card flat bordered :class="ui.cardClass">
       <AppList separator item-key="key" item-class="bg-transparent" empty-text="No items selected yet."

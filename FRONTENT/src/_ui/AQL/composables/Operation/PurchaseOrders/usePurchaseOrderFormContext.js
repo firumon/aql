@@ -8,6 +8,7 @@ import { useSkuResource } from 'src/_resource/Master/SKUs/composables/useSkuReso
 import { useSupplierResource } from 'src/_resource/Master/Suppliers/composables/useSupplierResource'
 import { useTaxResource } from 'src/_resource/Master/Taxes/composables/useTaxResource'
 import { useWarehouseResource } from 'src/_resource/Master/Warehouses/composables/useWarehouseResource'
+import { RESOURCE_NAME as PROCUREMENTS } from 'src/_resource/Operation/Procurements/composables/useProcurementPayload'
 import {
   buildPurchaseOrderEditInitNodes, buildPurchaseOrderInitNodes, usePurchaseOrderForm, usePurchaseOrderSources
 } from 'src/_resource/Operation/PurchaseOrders/composables/usePurchaseOrderForm'
@@ -59,8 +60,9 @@ export const purchaseOrderWizard = {
 export function mountPurchaseOrderForm ({ pageState, resourceRecord, resourceConfig, routeInfo }, editing = false) {
   const { user } = useAuth()
   const { allowed } = resourceConfig
+  const { resourceHeaders: itemHeaders } = useResourceConfig(ITEMS_RESOURCE)
   const source = usePurchaseOrderSources()
-  const { _C } = useCurrencyResource()
+  const { _C, activeCurrencies: currencies } = useCurrencyResource()
   const { getSupplier } = useSupplierResource()
   const { getWarehouse, warehouseOptions } = useWarehouseResource()
   const { getSku, skuLabelText } = useSkuResource()
@@ -90,7 +92,10 @@ export function mountPurchaseOrderForm ({ pageState, resourceRecord, resourceCon
   const seed = () => {
     if (seeded.value || !canWrite.value || loading.value || (editing && !savedItems.value?.size)) return
     const actorName = user.value?.name || user.value?.email || ''
-    const nodes = editing ? buildPurchaseOrderEditInitNodes({ order: original.value }) : buildPurchaseOrderInitNodes({ actorName })
+    const nodes = editing ? buildPurchaseOrderEditInitNodes({ order: original.value })
+      : buildPurchaseOrderInitNodes({ actorName, actorRole: user.value?.role })
+    // Keep the procurement slot before the order if all quotation links are cleared.
+    if (!editing) pageState.initResource(PROCUREMENTS)
     seeded.value = pageState.applyNodes(nodes).valid === true
   }
   watch(code, () => {
@@ -119,7 +124,9 @@ export function mountPurchaseOrderForm ({ pageState, resourceRecord, resourceCon
   const quotationCodes = computed(() => parseCodes(editing
     ? record.value.SupplierQuotationCodes || record.value.SupplierQuotationCode
     : pageState.getControls('quotationCodes', '', RESOURCE_NAME)))
+  const direct = computed(() => !quotationCodes.value.length)
   const quoteRows = computed(() => {
+    if (!form.value.canReadQuotes.value) return []
     const checked = new Set(quotationCodes.value)
     if (editing) return quotationCodes.value.map(code => ({ code, label: code, currency: record.value.Currency }))
     return form.value.quotes.value.map(quote => {
@@ -129,7 +136,7 @@ export function mountPurchaseOrderForm ({ pageState, resourceRecord, resourceCon
       return {
         code: quote.Code, label: [quote.Code, toDateOnly(quote.Date)].filter(Boolean).join(' · '),
         currency: quote.Currency, caption: caption.join(', '), checked: checked.has(quote.Code),
-        disabled: Boolean(record.value.Currency && quote.Currency !== record.value.Currency)
+        disabled: Boolean(checked.size && !checked.has(quote.Code) && quote.Currency !== record.value.Currency)
       }
     })
   })
@@ -159,7 +166,7 @@ export function mountPurchaseOrderForm ({ pageState, resourceRecord, resourceCon
     const qtyLabel = [row.Quantity, row.UOM].filter(value => value != null && value !== '').join(' ')
     const rate = money(row.Rate)
     return {
-      row, key: row.Code || sourceCodesOf(row).join(','), name: skuLabelText(row.SKU),
+      row, key: row.Code || sourceCodesOf(row).join(',') || row.SKU, name: skuLabelText(row.SKU),
       sku: row.SKU, productName: getSku(row.SKU)?.productName || row.SKU,
       taxMeta: [tax, row.SupplierItemCode].filter(Boolean).join(' · '),
       qtyLabel, rate, qtyRate: `\u2066\u2068${qtyLabel}\u2069 × \u2068${money(row.Rate, false)}\u2069\u2069`,
@@ -173,16 +180,22 @@ export function mountPurchaseOrderForm ({ pageState, resourceRecord, resourceCon
     return rows.map(displayLine)
   })
   const itemRows = computed(() => form.value.activeItems.value.map((row, index) => ({
-    ...displayLine(row), error: errors.value['Items.' + index], quantityError: errors.value['Items.' + index + '.Quantity']
+    ...displayLine(row), error: errors.value['Items.' + index], quantityError: errors.value['Items.' + index + '.Quantity'],
+    rateError: errors.value['Items.' + index + '.Rate']
   })))
+  const skuQuantities = computed(() => Object.fromEntries(form.value.activeItems.value.map(row => [row.SKU, row.Quantity])))
+  const setSkuQuantities = values => {
+    if (working.value && direct.value) form.value.setSkuQuantities(values)
+  }
   const itemPositions = computed(() => new Map(pageState.getChildRows(ITEMS_RESOURCE, RESOURCE_NAME)
-    .map((row, index) => [row, index])))
+    .map((row, index) => [row.Code || sourceCodesOf(row).join(',') || row.SKU, index])))
   const setLine = (line, key, value) => {
-    const index = itemPositions.value.get(line.row)
+    if ((key === 'SupplierItemCode' || key === 'TaxCode') && !itemHeaders.value.includes(key)) return
+    const index = itemPositions.value.get(line.key)
     if (working.value && index !== undefined) pageState.updateChild(ITEMS_RESOURCE, index, { [key]: value ?? '' }, RESOURCE_NAME)
   }
   const removeLine = line => {
-    const index = itemPositions.value.get(line.row)
+    const index = itemPositions.value.get(line.key)
     if (working.value && index !== undefined) pageState.removeChild(ITEMS_RESOURCE, index, RESOURCE_NAME)
   }
 
@@ -281,8 +294,8 @@ export function mountPurchaseOrderForm ({ pageState, resourceRecord, resourceCon
   }
   sessions.set(pageState, {
     editing, original, canWrite, canReadItems, seeded, loading, step, validate,
-    record, errors, stepOneErrors, touched, suppliers: source.readySuppliers, warehouseOptions, taxOptions,
-    quoteRows, quotationCodes, toggleQuote, supplierName,
+    record, errors, stepOneErrors, touched, suppliers: source.suppliers, warehouseOptions, itemHeaders, taxOptions, currencies,
+    quoteRows, quotationCodes, toggleQuote, supplierName, direct, skuQuantities, setSkuQuantities,
     canReadQuotes: computed(() => form.value.canReadQuotes.value),
     deliveryDays, setDeliveryDays, set, setControl, selectedItems, itemRows, setLine, removeLine,
     financials: FINANCIALS, chargeFields, setCharge, totals, chargeLines, total,
@@ -311,7 +324,12 @@ export function purchaseOrderFormActions (pageState, editing = false) {
     next: () => check(false),
     submit: () => check(true),
     submitLabel: editing ? 'Save' : 'Submit',
-    successRoute: 'view',
+    onSubmitSuccess: ({ response, code }, { nav }) => {
+      const saved = Array.isArray(response?.data)
+        ? response.data.find(entry => entry?.data?.result?.parentCode || entry?.data?.parentCode) : null
+      const orderCode = saved?.data?.result?.parentCode || saved?.data?.parentCode || code
+      nav.goTo(orderCode ? 'view' : 'index', orderCode ? { code: orderCode } : {})
+    },
     cancel: (_, { nav }) => {
       nav.goTo(editing ? 'view' : 'index')
       return false

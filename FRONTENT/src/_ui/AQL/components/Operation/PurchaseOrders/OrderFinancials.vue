@@ -1,11 +1,11 @@
 <template>
-  <div v-if="visible && (form.canAdjustFinancials || form.hasFinancialErrors)" :class="gutterClass">
+  <div v-if="visible && (form.direct || showToggle || form.hasFinancialErrors)" :class="gutterClass">
     <SectionDividerLabel label="PO Financials" />
     <q-card flat bordered :class="ui.cardClass">
       <q-card-section>
-        <component :is="form.canAdjustFinancials ? ToggleItemField : 'div'" v-bind="financialToggleProps"
+        <component :is="showToggle ? ToggleItemField : 'div'" v-bind="financialToggleProps"
           @update:model-value="form.setControl('adjustFinancials', $event)">
-          <div v-if="form.adjustFinancials || form.hasFinancialErrors" :class="gutterClass">
+          <div v-if="form.direct || form.adjustFinancials || form.hasFinancialErrors" :class="gutterClass">
             <div class="row" :class="columnGutterClass">
               <div v-for="field in form.financials" :key="field.key" class="col-4">
                 <q-input outlined hide-bottom-space type="number" min="0" step="any" :label="field.label"
@@ -45,7 +45,8 @@ const financialConfig = {
   label: 'Adjust Financials', caption: 'Edit discount, tax, recoverable tax, or extra charges for this order.',
   'aria-label': 'Adjust Financials'
 }
-const financialToggleProps = computed(() => form.value.canAdjustFinancials ? {
+const showToggle = computed(() => !form.value.direct && form.value.canAdjustFinancials)
+const financialToggleProps = computed(() => showToggle.value ? {
   modelValue: form.value.adjustFinancials, record: form.value.record, config: financialConfig, header: 'adjustFinancials'
 } : {})
 </script>

@@ -1,12 +1,13 @@
 import { isMatch } from 'date-fns'
 import { resourceRow } from 'src/composables/resources/useResourceConfig'
+import { batchRef } from 'src/utils/appHelpers'
 import { addDays, toDateOnly } from 'src/utils/dateHelpers'
 import { stampFields } from 'src/utils/workflowStamp'
 import { canCancel as receivingBlocksCancel } from 'src/_resource/Operation/POReceivings/composables/usePOReceivingProgress'
 import { buildRFQCloseNode, buildRFQReopenNode } from 'src/_resource/Operation/RFQs/composables/useRFQPayload'
 import { canClose as canCloseRFQ } from 'src/_resource/Operation/RFQs/composables/useRFQProgress'
 import {
-  buildProcurementProgressNode, buildProcurementRollbackNode
+  buildProcurementCancelNode, buildProcurementCreateNode, buildProcurementProgressNode, buildProcurementRollbackNode, PROCUREMENT_REF_PATH
 } from 'src/_resource/Operation/Procurements/composables/useProcurementPayload'
 import {
   PO_ISSUED, QUOTATIONS_RECEIVED, progressOf as procurementProgress
@@ -37,6 +38,7 @@ const EDITABLE_HEADER_FIELDS = [
   'DiscountAmount', 'TaxAmount', 'RecoverableTaxAmount', 'ExtraChargesBreakup'
 ]
 const EDITABLE_ITEM_FIELDS = ['Quantity', 'TaxCode', 'Description', 'Remarks']
+const DIRECT_ITEM_FIELDS = [...EDITABLE_ITEM_FIELDS, 'Rate', 'SupplierItemCode']
 
 export const isAcceptedQuotationItem = row => isQuoteActive(row) && row._action !== 'deactivate' && !isItemAvoided(row) && Boolean(row.Code)
 const pick = (row, keys) => Object.fromEntries(keys.filter(key => Object.hasOwn(row, key)).map(key => [key, row[key]]))
@@ -100,7 +102,7 @@ export function purchaseOrderDefaults (record, codes, source, actorName = '') {
   const links = {
     SupplierQuotationCodes: quotations.map(quote => quote.Code).join(','),
     ProcurementCodes: ProcurementCodes.join(','),
-    Currency: quotations[0]?.Currency || ''
+    Currency: quotations[0]?.Currency || source.supplierCurrency?.(record.SupplierCode) || ''
   }
   const items = mergeQuotationItems(quotations, source)
   const header = resourceRow(RESOURCE_NAME, {
@@ -152,24 +154,28 @@ const FINANCIAL_LABELS = {
 }
 
 const requiredLabels = {
-  SupplierCode: 'Choose a supplier.', SupplierQuotationCodes: 'Tick at least one available quotation.',
-  ProcurementCodes: 'The ticked quotations need a linked procurement.', PODate: 'Enter an order date.',
-  ShipToWarehouseCode: 'Choose the ship-to warehouse.', Currency: 'The ticked quotations need a currency.'
+  SupplierCode: 'Choose a supplier.', ProcurementCodes: 'The order needs a linked procurement.', PODate: 'Enter an order date.',
+  ShipToWarehouseCode: 'Choose the ship-to warehouse.', Currency: 'Choose a currency.'
 }
 
 export function purchaseOrderDraftErrors ({ record = {}, items = [], quotationCodes, source, order } = {}) {
   const live = items.filter(isActiveOrderItem)
   const errors = {}
+  const codes = order ? orderQuotationCodes(order) : parseCodes(quotationCodes ?? record.SupplierQuotationCodes)
+  const direct = !codes.length
   if (order && !isEditable(order)) errors.Progress = 'Only an active created order can be edited.'
-  if (!order && !source?.canReadQuotes) errors.SupplierQuotationCodes = 'You need read access to supplier quotations.'
-  else if (!order && !selectOrderQuotations(record.SupplierCode, quotationCodes ?? record.SupplierQuotationCodes, source).length) {
+  if (!order && source?.isActiveSupplier && !source.isActiveSupplier(record.SupplierCode)) {
+    errors.SupplierCode = 'Choose an active supplier.'
+  }
+  if (!order && !direct && !selectOrderQuotations(record.SupplierCode, codes, source).length) {
     errors.SupplierQuotationCodes = 'Tick active selected quotes with accepted items, one supplier and one currency.'
   }
-  if (!order && record.ProcurementCodes && orderProcurementCodes(record).some(code => !source?.getProcurement(code))) {
+  if (!order && !direct && orderProcurementCodes(record).some(code => !source?.getProcurement(code))) {
     errors.ProcurementCodes = 'The linked procurements must be available to place this order.'
   }
   const fields = source?.requiredHeaders?.(RESOURCE_NAME)
-  for (const key of (fields?.length ? fields : Object.keys(requiredLabels))) {
+  for (const key of new Set([...(fields || []), ...Object.keys(requiredLabels)])) {
+    if (direct && ['SupplierQuotationCodes', 'SupplierQuotationCode'].includes(key)) continue
     if (!text(record[key]) && !errors[key]) errors[key] = requiredLabels[key] || key + ' is required.'
   }
   if (text(record.PODate) && !toDateOnly(record.PODate)) errors.PODate = 'Enter a valid date.'
@@ -178,9 +184,17 @@ export function purchaseOrderDraftErrors ({ record = {}, items = [], quotationCo
     errors.ExpectedDeliveryDate = 'Enter a valid date.'
   }
   if (!live.length) errors.Items = 'Keep at least one order item.'
+  const seen = new Set()
   live.forEach((row, index) => {
-    if (!text(row.SKU) || !sourceCodesOf(row).length) errors['Items.' + index] = 'An order item needs a SKU and a source quote item.'
-    else if (normalizeNumber(row.Quantity) <= 0) errors['Items.' + index + '.Quantity'] = 'Enter a quantity above zero.'
+    const key = 'Items.' + index
+    if (!text(row.SKU)) errors[key] = 'An order item needs a SKU.'
+    else if (!direct && !sourceCodesOf(row).length) errors[key] = 'An order item needs a source quote item.'
+    else if (direct && seen.has(row.SKU)) errors[key] = 'Order each SKU only once.'
+    seen.add(row.SKU)
+    if (normalizeNumber(row.Quantity) <= 0) errors[key + '.Quantity'] = 'Enter a quantity above zero.'
+    if (direct && (!text(row.Rate) || !Number.isFinite(Number(row.Rate)) || Number(row.Rate) < 0)) {
+      errors[key + '.Rate'] = 'Enter a rate of zero or more.'
+    }
   })
   for (const [key, label] of Object.entries(FINANCIAL_LABELS)) {
     if (normalizeNumber(record[key]) < 0) errors[key] = label + ' must be zero or more.'
@@ -204,19 +218,30 @@ export function validatePurchaseOrderDraft (input = {}, step = 4) {
   })?.[1] || ''
 }
 
-function childRows (items, saved, orderCode) {
+function childRows (items, saved, orderCode, direct = false, getSku) {
   const requested = new Map(items.filter(row => row.Code).map(row => [row.Code, row]))
   const rows = []
   for (const original of saved?.values() || []) {
     if (!isActiveOrderItem(original)) continue
     const next = requested.get(original.Code)
     rows.push(isActiveOrderItem(next)
-      ? resourceRow(ITEMS_RESOURCE, original, pick(next, EDITABLE_ITEM_FIELDS), {
-        SupplierQuotationItemCodes: sourceCodesOf(original).join(','), _action: 'update'
+      ? resourceRow(ITEMS_RESOURCE, original, pick(next, direct ? DIRECT_ITEM_FIELDS : EDITABLE_ITEM_FIELDS), {
+        SupplierQuotationItemCodes: direct ? '' : sourceCodesOf(original).join(','), _action: 'update'
       })
       : { Code: original.Code, Status: 'Inactive', _action: 'deactivate' })
   }
-  if (!orderCode) return items.filter(isActiveOrderItem).map(row => resourceRow(ITEMS_RESOURCE, row, { _action: 'create' }))
+  for (const row of items) {
+    if (!row || (orderCode && (!direct || row.Code))) continue
+    if (!direct) {
+      if (isActiveOrderItem(row)) rows.push(resourceRow(ITEMS_RESOURCE, row, { _action: 'create' }))
+      continue
+    }
+    if (!isActiveOrderItem({ ...row, Status: row.Status ?? 'Active' })) continue
+    const sku = getSku?.(row.SKU)
+    rows.push(resourceRow(ITEMS_RESOURCE, {
+      SKU: row.SKU, UOM: sku?.uom || row.UOM || '', Rate: 0, TaxCode: sku?.taxCode || '', Status: 'Active'
+    }, pick(row, DIRECT_ITEM_FIELDS), { SupplierQuotationItemCodes: '', _action: 'create' }))
+  }
   return rows
 }
 
@@ -244,17 +269,18 @@ function quotationTransition (source, quote, Progress) {
 
 export function buildPurchaseOrderCreateChainNodes (input = {}) {
   const {
-    record = {}, quotationCodes = record.SupplierQuotationCodes, source, actorName = '', internalNote = '',
+    record = {}, quotationCodes = record.SupplierQuotationCodes, source, actorName = '', actorRole = '', internalNote = '',
     approveOnCreate = false, canApproveOnCreate = false, closeRFQCodes = [], draft = false
   } = input
   if (!source) return invalid('The purchase order source records must be available.')
+  const direct = !parseCodes(quotationCodes).length
   const { header, links, items, quotations, rfqs } = purchaseOrderDefaults(record, quotationCodes, source, actorName)
   const sourced = new Map(items.map(row => [row.SupplierQuotationItemCodes, row]))
-  const selected = (input.items ?? items).filter(isActiveOrderItem).flatMap(row => {
+  const selected = direct ? input.items || [] : (input.items ?? items).filter(isActiveOrderItem).flatMap(row => {
     const original = sourced.get(row.SupplierQuotationItemCodes)
     return original ? [{ ...original, ...pick(row, EDITABLE_ITEM_FIELDS) }] : []
   })
-  const rows = childRows(selected)
+  const rows = childRows(selected, null, null, direct, source.getSku)
   const approve = approveOnCreate && canApproveOnCreate
   const previousStamp = record.Progress === APPROVED && record.ProgressApprovedAt
   const stamps = approve && !previousStamp ? stampFields(PROGRESS_META[APPROVED].stamp, actorName) : {}
@@ -264,13 +290,17 @@ export function buildPurchaseOrderCreateChainNodes (input = {}) {
     ProgressApprovedBy: previousStamp ? record.ProgressApprovedBy : stamps.ProgressApprovedBy,
     InternalNotes: appendInternalNote('', internalNote, actorName, previousStamp || stamps.ProgressApprovedAt)
   } : { Progress: CREATED, ProgressApprovedAt: '', ProgressApprovedBy: '', InternalNotes: '' }
-  const form = resourceRow(RESOURCE_NAME, header, record, links, approval, {
+  const orderLinks = direct ? {
+    ...links, ProcurementCodes: batchRef(PROCUREMENT_REF_PATH), Currency: record.Currency ?? links.Currency
+  } : links
+  const form = resourceRow(RESOURCE_NAME, header, record, orderLinks, approval, {
     Requirements: serializePurchaseOrderRequirements(record.Requirements ?? header.Requirements),
     ...computeTotals({ ...header, ...record }, rows)
   })
   const problem = validatePurchaseOrderDraft({ record: form, items: rows, quotationCodes, source })
   if (!draft && problem) return invalid(problem)
   const primary = primaryNode(form, rows, null, approve)
+  if (direct && !problem) return [buildProcurementCreateNode({ progress: PO_ISSUED, actorName, actorRole }), primary]
   if (!quotations.length) return [primary]
 
   const procurementNodes = orderProcurementCodes(form).map(code => source.getProcurement(code)).filter(Boolean)
@@ -287,8 +317,9 @@ export function buildPurchaseOrderCreateChainNodes (input = {}) {
 
 export function buildPurchaseOrderEditChainNodes ({ order, record = order, items, savedItems, source, draft = false } = {}) {
   if (!order?.Code || !isEditable(order)) return invalid('Only an active created order can be edited.')
-  const rows = childRows(items ?? [...savedItems.values()], savedItems, order.Code)
-  const header = { ...order, ...pick(record, EDITABLE_HEADER_FIELDS) }
+  const direct = !orderQuotationCodes(order).length
+  const rows = childRows(items ?? [...savedItems.values()], savedItems, order.Code, direct, source?.getSku)
+  const header = { ...order, ...pick(record, EDITABLE_HEADER_FIELDS), ...(direct ? pick(record, ['Currency']) : {}) }
   const form = resourceRow(RESOURCE_NAME, header, {
     Requirements: serializePurchaseOrderRequirements(header.Requirements), ...computeTotals(header, rows)
   })
@@ -333,6 +364,16 @@ export function buildPurchaseOrderActionNodes ({ order, action, comment = '', in
   if (quotationCodes.length && source.canReadQuotes === false) {
     return invalid('You need read access to the linked supplier quotations to cancel this order.')
   }
+  const usedElsewhere = new Set(source.activeOrders().filter(row => row.Code !== order.Code && progressOf(row) !== CANCELLED)
+    .flatMap(orderProcurementCodes))
+  if (!quotationCodes.length) {
+    const procurements = orderProcurementCodes(order).filter(code => !usedElsewhere.has(code) && !source.hasUpstreamProcurementUse?.(code))
+      .map(source.getProcurement)
+    if (procurements.some(row => !row)) return invalid('The linked procurements must be available to cancel this order.')
+    return [primary, ...procurements.map(row => transitionRecord(
+      buildProcurementCancelNode(row, { actorName, comment: reason }), source, row
+    ))].filter(Boolean)
+  }
   const quotations = quotationCodes.map(source.getQuote)
   if (quotations.some(quote => !quote)) return invalid('The linked supplier quotations must be available to cancel this order.')
   const quoteNodes = quotations.filter(row => isQuoteActive(row) && quoteProgress(row) === PO_GENERATED)
@@ -344,8 +385,6 @@ export function buildPurchaseOrderActionNodes ({ order, action, comment = '', in
     const node = buildRFQReopenNode(row)
     return transitionRecord(node && { ...node, permissions: { update: 'You are not allowed to reopen this RFQ.' } }, source, row)
   })
-  const usedElsewhere = new Set(source.activeOrders().filter(row => row.Code !== order.Code && progressOf(row) !== CANCELLED)
-    .flatMap(orderProcurementCodes))
   const procurements = orderProcurementCodes(order).filter(code => !usedElsewhere.has(code)).map(source.getProcurement)
   if (procurements.some(row => !row)) return invalid('The linked procurements must be available to cancel this order.')
   const procurementNodes = procurements.filter(row => procurementProgress(row) === PO_ISSUED)

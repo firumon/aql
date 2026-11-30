@@ -3,6 +3,10 @@
     <SectionDividerLabel label="Basic PO Details" />
     <q-card flat bordered :class="ui.cardClass">
       <q-card-section :class="gutterClass">
+        <q-select v-if="form.direct" outlined emit-value map-options hide-bottom-space label="Currency"
+          option-value="code" option-label="code" :options="form.currencies" :model-value="form.record.Currency"
+          :error="Boolean(form.stepOneErrors.Currency)" :error-message="form.stepOneErrors.Currency"
+          @blur="form.touched.add('Currency')" @update:model-value="form.set('Currency', $event)" />
         <q-select outlined emit-value map-options hide-bottom-space label="Ship-to Warehouse" :options="form.warehouseOptions"
           :model-value="form.record.ShipToWarehouseCode" :error="Boolean(form.stepOneErrors.ShipToWarehouseCode)"
           :error-message="form.stepOneErrors.ShipToWarehouseCode"

@@ -8,8 +8,8 @@
           <span :class="ui.detailKeyClass">{{ entry.label }}</span>
           <span :class="[ui.detailValClass, ui.flexWrapTextClass]" style="white-space: pre-line">{{ entry.value || '—' }}</span>
         </div>
-        <div :class="ui.detailLineClass">
-          <span :class="ui.detailKeyClass">Supplier Quotations</span>
+        <div v-if="form.canReadQuotes && !form.direct" :class="ui.detailLineClass">
+          <span :class="ui.detailKeyClass">Linked Quotations</span>
           <div class="row q-gutter-sm justify-end" :class="ui.detailValClass">
             <q-chip v-for="code in form.quotationCodes" :key="code" outline class="q-mr-none q-mb-none" :label="code" />
           </div>

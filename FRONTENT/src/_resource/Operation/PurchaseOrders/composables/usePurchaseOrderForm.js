@@ -3,16 +3,21 @@ import { useAuth } from 'src/composables/core/useAuth'
 import { useRecord } from 'src/composables/resources/useRecord'
 import { useResourceConfig } from 'src/composables/resources/useResourceConfig'
 import { toDateOnly } from 'src/utils/dateHelpers'
+import { useCurrencyResource } from 'src/_resource/Master/Currencies/composables/useCurrencyResource'
 import { useSkuResource } from 'src/_resource/Master/SKUs/composables/useSkuResource'
 import { useSupplierResource } from 'src/_resource/Master/Suppliers/composables/useSupplierResource'
 import { useProcurementResource } from 'src/_resource/Operation/Procurements/composables/useProcurementResource'
-import { useRFQResource } from 'src/_resource/Operation/RFQs/composables/useRFQResource'
+import { RESOURCE_NAME as RFQS, useRFQResource } from 'src/_resource/Operation/RFQs/composables/useRFQResource'
+import { isActiveRow as isActiveRFQ, isCancelled as isCancelledRFQ } from 'src/_resource/Operation/RFQs/composables/useRFQProgress'
 import {
   RESOURCE_NAME as RECEIVINGS, usePOReceivingResource
 } from 'src/_resource/Operation/POReceivings/composables/usePOReceivingResource'
 import {
   RESOURCE_NAME as QUOTATIONS, ITEMS_RESOURCE as QUOTATION_ITEMS, useSupplierQuotationResource
 } from 'src/_resource/Operation/SupplierQuotations/composables/useSupplierQuotationResource'
+import {
+  isActiveRow as isActiveQuote, progressOf as quoteProgress, CANCELLED as QUOTE_CANCELLED
+} from 'src/_resource/Operation/SupplierQuotations/composables/useSupplierQuotationProgress'
 import { RESOURCE_NAME, ITEMS_RESOURCE, usePurchaseOrderResource } from './usePurchaseOrderResource'
 import { parseCodes } from './usePurchaseOrderProgress'
 import { usePurchaseOrderRequirements, serializePurchaseOrderRequirements } from './usePurchaseOrderRequirements'
@@ -45,7 +50,8 @@ export function usePurchaseOrderSources () {
     const quotations = useSupplierQuotationResource()
     const orders = usePurchaseOrderResource()
     const { getSku } = useSkuResource()
-    const { activeChoices } = useSupplierResource()
+    const { activeChoices, getSupplier } = useSupplierResource()
+    const { defaultCurrencyCode } = useCurrencyResource()
     const { getProcurement } = useProcurementResource()
     const { getRFQ, linesOf } = useRFQResource()
     const { receivingsOfOrder } = usePOReceivingResource()
@@ -57,6 +63,14 @@ export function usePurchaseOrderSources () {
       requiredHeaders: name => useResourceConfig(name).requiredHeaders.value,
       prefillTerms: (quotes, rfqs) => requirements.prefill(quotes, requirements.termsOf(rfqs)),
       activeOrders: () => orders.activeOrders.value, savedItemsByCode: orders.savedItemsByCode,
+      isActiveSupplier: code => {
+        const supplier = getSupplier(code)
+        return Boolean(supplier && (supplier.Status || 'Active') === 'Active')
+      },
+      supplierCurrency: code => getSupplier(code)?.Currency || defaultCurrencyCode.value,
+      hasUpstreamProcurementUse: code => records.indexOf(QUOTATIONS, 'ProcurementCode').get(code)?.some(row =>
+        isActiveQuote(row) && quoteProgress(row) !== QUOTE_CANCELLED) || records.indexOf(RFQS, 'ProcurementCode').get(code)?.some(row =>
+        isActiveRFQ(row) && !isCancelledRFQ(row)),
       get canReadQuotes () { return quoteConfig.allowed('read') },
       get canReadReceivings () { return receivingConfig.allowed('read') }
     }
@@ -72,11 +86,12 @@ export function usePurchaseOrderSources () {
       }
       return grouped
     })
-    const readySuppliers = computed(() => {
+    const suppliers = computed(() => {
       const available = availableBySupplier.value
-      return available.size ? activeChoices.value.filter(option => available.has(option.value)) : []
+      return available.size ? [...activeChoices.value].sort((a, b) => Number(available.has(b.value)) - Number(available.has(a.value)))
+        : activeChoices.value
     })
-    Object.assign(base, { orderedQuantities: () => ordered.value, availableBySupplier, readySuppliers })
+    Object.assign(base, { orderedQuantities: () => ordered.value, availableBySupplier, suppliers })
     return base
   })
 }
@@ -103,21 +118,23 @@ function syncSelection (api, source, actorName, previous = '') {
 function nextNodes (api, context) {
   const record = readRecord(api)
   const items = readItems(api)
-  const { source, order, savedItems, actorName, canApproveOnCreate } = context
+  const { source, order, savedItems, actorName, actorRole, canApproveOnCreate } = context
   if (order) return buildPurchaseOrderEditChainNodes({ order, record, items, savedItems, source, draft: true })
   return buildPurchaseOrderCreateChainNodes({
-    record, items, source, actorName, canApproveOnCreate, draft: true,
+    record, items, source, actorName, actorRole, canApproveOnCreate, draft: true,
     quotationCodes: control(api, QUOTE_CODES), approveOnCreate: control(api, 'approveOnCreate', false),
     internalNote: control(api, 'internalNote'), closeRFQCodes: parseCodes(control(api, CLOSE_CODES))
   })
 }
 
 function syncDraft (api, context) {
-  const [primary, ...sideNodes] = nextNodes(api, context)
-  if (primary?.valid === false) {
-    setControl(api, GATE, primary.message)
+  const nodesForDraft = nextNodes(api, context)
+  if (nodesForDraft[0]?.valid === false) {
+    setControl(api, GATE, nodesForDraft[0].message)
     return
   }
+  const primary = nodesForDraft.find(node => node.resource === RESOURCE_NAME)
+  const sideNodes = nodesForDraft.filter(node => node !== primary)
 
   const previous = control(api, SIDES, [])
   const addresses = sideNodes.map(({ resource, role, actions }) => ({
@@ -150,8 +167,8 @@ function syncDraft (api, context) {
 }
 
 function attachDerives (nodes, context, controls) {
-  const primary = nodes[0]
-  if (primary?.valid === false) return nodes
+  if (nodes[0]?.valid === false) return nodes
+  const primary = nodes.find(node => node.resource === RESOURCE_NAME)
   const date = primary.record.ExpectedDeliveryDate
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) primary.record.ExpectedDeliveryDate = toDateOnly(date)
   const refresh = (value, api) => syncDraft(api, context)
@@ -160,7 +177,8 @@ function attachDerives (nodes, context, controls) {
   })
   primary.controls = {
     ...controls,
-    [SIDES]: nodes.slice(1).map(({ resource, role, actions }) => ({ resource, role, action: actions?.[0]?.action || '' }))
+    [SIDES]: nodes.filter(node => node !== primary)
+      .map(({ resource, role, actions }) => ({ resource, role, action: actions?.[0]?.action || '' }))
   }
   primary.derive = [
     derive('record', { record: true }),
@@ -170,6 +188,8 @@ function attachDerives (nodes, context, controls) {
     primary.derive.unshift(
       derive('supplier', { record: 'SupplierCode' }, (value, api) => {
         if (control(api, QUOTE_CODES)) setControl(api, QUOTE_CODES, '')
+        else api.setRecord('Currency', context.source.supplierCurrency(value), RESOURCE_NAME)
+        refresh(value, api)
       }),
       derive('quotations', { control: QUOTE_CODES }, (value, api, previous) => {
         syncSelection(api, context.source, context.actorName, previous)
@@ -181,16 +201,18 @@ function attachDerives (nodes, context, controls) {
   return nodes
 }
 
-export function buildPurchaseOrderInitNodes ({ record = {}, quotationCodes = record.SupplierQuotationCodes || '', actorName,
+export function buildPurchaseOrderInitNodes ({ record = {}, quotationCodes = record.SupplierQuotationCodes || '', actorName, actorRole,
   approveOnCreate, closeRFQCodes = [], internalNote = '' } = {}) {
   const source = usePurchaseOrderSources()
   const { allowed } = useResourceConfig(RESOURCE_NAME)
-  const actor = actorName ?? useAuth().user.value?.name ?? ''
+  const { user } = useAuth()
+  const actor = actorName ?? user.value?.name ?? ''
+  const role = actorRole ?? user.value?.role ?? ''
   const canApproveOnCreate = allowed('Approve')
   const approved = canApproveOnCreate && (approveOnCreate ?? true)
-  const context = { source, actorName: actor, canApproveOnCreate }
+  const context = { source, actorName: actor, actorRole: role, canApproveOnCreate }
   const nodes = buildPurchaseOrderCreateChainNodes({
-    record, quotationCodes, source, actorName: actor, canApproveOnCreate, approveOnCreate: approved,
+    record, quotationCodes, source, actorName: actor, actorRole: role, canApproveOnCreate, approveOnCreate: approved,
     closeRFQCodes, internalNote, draft: true
   })
   return attachDerives(nodes, context, { [QUOTE_CODES]: quotationCodes, approveOnCreate: approved, internalNote,
@@ -215,7 +237,7 @@ export function usePurchaseOrderForm (api, order = null) {
     order, record: readRecord(api), items: readItems(api), quotationCodes: quoteCodes(), source
   })
   const offer = computed(() => {
-    if (order || !source.canReadQuotes) return []
+    if (order || !source.canReadQuotes || !parseCodes(quoteCodes()).length) return []
     const { rfqs } = purchaseOrderDefaults(readRecord(api), quoteCodes(), source)
     return coveredRFQs({ rfqs, items: readItems(api), source })
   })
@@ -253,6 +275,11 @@ export function usePurchaseOrderForm (api, order = null) {
     quotes, rfqCloseOffer: offer, activeItems, errors, canAdjustFinancials, adjustFinancials, hasFinancialErrors,
     canReadQuotes: computed(() => source.canReadQuotes),
     canApproveOnCreate: computed(() => !order && allowed('Approve')),
+    setSkuQuantities: quantities => {
+      const existing = new Map(activeItems.value.map(row => [row.SKU, row]))
+      const rows = Object.entries(quantities).map(([SKU, Quantity]) => ({ ...existing.get(SKU), SKU, Quantity }))
+      api.updateResource(RESOURCE_NAME, { children: [{ resource: ITEMS_RESOURCE, records: rows }] })
+    },
     validate: step => validatePurchaseOrderDraft(validationInputs(), step) || control(api, GATE)
   }
 }
