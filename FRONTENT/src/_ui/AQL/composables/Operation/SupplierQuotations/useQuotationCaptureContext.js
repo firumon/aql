@@ -1,9 +1,10 @@
-import { computed, inject, onMounted, onScopeDispose, ref, shallowReactive, watch } from 'vue'
+import { computed, inject, nextTick, onScopeDispose, ref, shallowReactive, watch } from 'vue'
 import { useAuth } from 'src/composables/core/useAuth'
-import { usePageRecord } from 'src/composables/resources/usePageRecord'
-import { findResourceConfig } from 'src/composables/resources/useResourceConfig'
+import { useResourceConfig } from 'src/composables/resources/useResourceConfig'
 import { useAQLConfig } from 'src/_ui/AQL/composables/useAQLConfig'
 import { useCurrencyResource } from 'src/_resource/Master/Currencies/composables/useCurrencyResource'
+import { RESOURCE_NAME as PROCUREMENTS } from 'src/_resource/Operation/Procurements/composables/useProcurementPayload'
+import { useSupplierQuotationResource } from 'src/_resource/Operation/SupplierQuotations/composables/useSupplierQuotationResource'
 import {
   buildQuotationInitNodes, buildQuotationEditInitNodes, useSupplierQuotationForm,
   validUntilDateFromDays, validityDaysFromDate
@@ -20,7 +21,6 @@ import { fulfillmentMarks } from './useQuotationEvaluationContext'
 const sessions = shallowReactive(new WeakMap())
 const EMPTY = Object.freeze([])
 const MOQ_OVERRIDES = 'QuotationMOQOverrides'
-const CAPTURE_SHEETS = ['RFQs', 'RFQItems', 'RFQSuppliers', 'Suppliers', 'Currencies', 'Procurements', 'SKUs', 'Products', 'Taxes']
 const TOTALS = [
   ['Subtotal', 'SubtotalAmount'], ['Discount', 'DiscountAmount'], ['Tax', 'TaxAmount'],
   ['Recoverable Tax', 'RecoverableTaxAmount'], ['Extra charges', 'ExtraCharges'], ['Total', 'TotalAmount']
@@ -40,13 +40,18 @@ export function mountQuotationCapture ({ pageState, resourceRecord, resourceConf
     ? Boolean(original.value?.Code && isEditable(original.value) && resourceConfig.allowed('update', RESOURCE_NAME, original.value))
     : resourceConfig.allowed('create', RESOURCE_NAME))
   const seeded = ref(false)
-  const hydrated = ref(false)
+  const { quotationItemsOf } = useSupplierQuotationResource()
+  const savedItems = computed(() => editing && resourceConfig.allowed('read', ITEMS_RESOURCE) && original.value?.Code
+    ? quotationItemsOf(original.value.Code) : EMPTY)
 
   const seed = () => {
-    if (seeded.value || !hydrated.value || !canWrite.value) return
-    if (editing && original.value.Code !== routeInfo.value?.code) return
+    if (seeded.value || !canWrite.value) return
+    if (editing && (original.value.Code !== routeInfo.value?.code || !savedItems.value.length)) return
     const actorName = user.value?.name || user.value?.email || ''
-    const nodes = editing ? buildQuotationEditInitNodes({ quotation: original.value, actorName }) : buildQuotationInitNodes({ actorName })
+    const nodes = editing ? buildQuotationEditInitNodes({ quotation: original.value, items: savedItems.value, actorName })
+      : buildQuotationInitNodes({ actorName, actorRole: user.value?.role })
+    // A linked draft can become direct. Keep the procurement slot before the quote.
+    if (!editing) pageState.initResource(PROCUREMENTS)
     seeded.value = pageState.applyNodes(nodes).valid === true
   }
 
@@ -55,25 +60,30 @@ export function mountQuotationCapture ({ pageState, resourceRecord, resourceConf
     pageState.resetForResource(RESOURCE_NAME)
     seed()
   }, { immediate: true })
-  watch([canWrite, original, hydrated], seed, { flush: 'post' })
+  watch([canWrite, original, savedItems], seed, { flush: 'post' })
 
   const step = computed(() => pageState.meta.currentStep || 1)
   const reviewStep = computed(() => form.activeRequirements.value.length + 3)
-  const validate = () => {
+  const validate = async () => {
+    await nextTick()
     if (!canWrite.value) return 'This quotation cannot be changed.'
     if (step.value !== reviewStep.value) return 'Open the review step before you submit.'
     return form.validate(pageState)
   }
-  const next = () => {
+  const next = async () => {
+    await nextTick()
     if (!canWrite.value) return 'This quotation cannot be changed.'
     if (step.value === 1) {
-      if (!record.value.RFQCode) return 'Choose an RFQ.'
-      if (!record.value.RFQSupplierCode) return 'Choose a supplier.'
+      if (record.value.RFQCode ? !record.value.RFQSupplierCode : !record.value.SupplierCode) return 'Choose a supplier.'
     }
     return step.value === 2 ? form.validate(pageState) : ''
   }
 
-  sessions.set(pageState, { editing, original, record, items, form, canWrite, seeded, hydrated, step, reviewStep, validate, next })
+  const canVerify = computed(() => !editing && resourceConfig.allowed('Verify'))
+  watch(canVerify, allowed => {
+    if (!allowed && seeded.value) pageState.setControls('verifyOnCreate', false, RESOURCE_NAME)
+  })
+  sessions.set(pageState, { editing, original, record, items, form, canWrite, canVerify, seeded, step, reviewStep, validate, next })
   onScopeDispose(() => sessions.delete(pageState))
 }
 
@@ -87,8 +97,8 @@ export function quotationCaptureActions (pageState, editing = false) {
       if (session.step.value === session.reviewStep.value) return ['back', 'submit']
       return session.step.value === 1 ? ['cancel', 'next'] : ['back', 'next']
     },
-    next: () => check(sessions.get(pageState)?.next() || ''),
-    submit: () => check(sessions.get(pageState)?.validate() ?? 'The quotation is still loading.'),
+    next: async () => check(await sessions.get(pageState)?.next() || ''),
+    submit: async () => check(await sessions.get(pageState)?.validate() ?? 'The quotation is still loading.'),
     submitLabel: 'Submit Quotation',
     successRoute: editing ? 'view' : 'index',
     cancel: (_, { nav }) => {
@@ -100,6 +110,7 @@ export function quotationCaptureActions (pageState, editing = false) {
 
 export function useQuotationCaptureContext (props) {
   const pageState = inject('pageState')
+  const { resourceHeaders: itemHeaders } = useResourceConfig(ITEMS_RESOURCE)
   const ui = useAQLConfig()
   const currency = useCurrencyResource()
   const { _C } = currency
@@ -108,35 +119,24 @@ export function useQuotationCaptureContext (props) {
   const items = computed(() => session.value?.items.value || EMPTY)
   const editing = computed(() => session.value?.editing ?? false)
   const original = computed(() => session.value?.original.value)
-  if (props.step === 1) {
-    const sheets = new Map([...CAPTURE_SHEETS, ITEMS_RESOURCE].map(name => [name, usePageRecord(name)]))
-    onMounted(() => {
-      watch(session, async current => {
-        if (!current) return
-        const names = current.editing ? [...CAPTURE_SHEETS, ITEMS_RESOURCE] : CAPTURE_SHEETS
-        current.hydration ??= Promise.all(names
-          .filter(name => findResourceConfig(name)?.permissions?.canRead !== false)
-          .map(name => sheets.get(name).reload()))
-        await current.hydration
-        if (session.value === current) current.hydrated.value = true
-      }, { immediate: true })
-    })
-  }
   const step = computed(() => session.value?.step.value || 1)
   const canWrite = computed(() => session.value?.canWrite.value === true)
   const form = computed(() => session.value?.form)
+  const linked = computed(() => Boolean(record.value.RFQCode))
   const supplierName = computed(() => form.value?.supplierName.value || '—')
   const requirements = computed(() => form.value?.activeRequirements.value || EMPTY)
   const answers = computed(() => readRequirementFulfillment(record.value.RequirementFulfillment))
   const requirement = computed(() => requirements.value[step.value - 3])
   const itemIndexes = computed(() => new Map(items.value.flatMap((row, index) =>
-    isQuotedItem(row) ? [[row.RFQItemCode, index]] : [])))
+    isQuotedItem(row) ? [[row.RFQItemCode || row.SKU, index]] : [])))
+  const skuQuantities = computed(() => Object.fromEntries(items.value.filter(isQuotedItem).map(row => [row.SKU, row.Quantity])))
   const charges = computed(() => parseCharges(record.value.ExtraChargesBreakup))
   const set = (column, value) => {
-    if (canWrite.value) pageState.setRecord(column, value, RESOURCE_NAME)
+    if (canWrite.value) pageState.setRecord(column, value ?? '', RESOURCE_NAME)
   }
   const setLine = (line, column, value) => {
     if (!canWrite.value) return
+    if ((column === 'SupplierItemCode' || column === 'TaxCode') && !itemHeaders.value.includes(column)) return
     const index = itemIndexes.value.get(line.Code)
     const draft = items.value[index] || line.draft
     const overrides = pageState.getControls(MOQ_OVERRIDES, {}, RESOURCE_NAME)
@@ -145,7 +145,9 @@ export function useQuotationCaptureContext (props) {
     const keepMOQ = index !== undefined && (wasOverridden || hasDifferentMOQ)
     const patch = { [column]: value }
     if (column === 'Quantity' && keepMOQ) patch.MOQ = draft.MOQ
-    const row = buildQuotationItemRecord(patch, { sourceItem: line, saved: draft, parentCode: original.value?.Code })
+    const row = buildQuotationItemRecord(patch, {
+      sourceItem: linked.value ? line : {}, saved: draft, parentCode: original.value?.Code
+    })
     const overridden = column === 'MOQ' ? row.MOQ !== row.Quantity : keepMOQ
     if (wasOverridden !== overridden) {
       pageState.setControls(MOQ_OVERRIDES, { ...overrides, [line.Code]: overridden }, RESOURCE_NAME)
@@ -160,7 +162,7 @@ export function useQuotationCaptureContext (props) {
   }
   const money = (value) => _C(value, true, record.value.Currency, record.value.Currency)
   const summary = computed(() => [
-    { label: 'RFQ', value: record.value.RFQCode },
+    ...(linked.value ? [{ label: 'RFQ', value: record.value.RFQCode }] : []),
     { label: 'Supplier', value: supplierName.value },
     { label: 'Date', value: record.value.Date },
     { label: 'Valid Until Date', value: record.value.ValidUntilDate },
@@ -169,7 +171,18 @@ export function useQuotationCaptureContext (props) {
     { label: 'Remarks', value: record.value.Remarks }
   ])
   return {
-    ui, record, editing, original, canWrite, requirement, requirements, answers, charges, money, set, setLine, setAnswer, supplierName, summary,
+    ui, record, editing, original, canWrite, linked, requirement, requirements, answers, charges, money,
+    set, setLine, setAnswer, supplierName, summary, skuQuantities, itemHeaders,
+    canReadRFQs: computed(() => form.value?.canReadRFQs.value === true),
+    canVerify: computed(() => session.value?.canVerify.value === true),
+    verifyOnCreate: computed(() => pageState.getControls('verifyOnCreate', false, RESOURCE_NAME)),
+    verificationComment: computed(() => pageState.getControls('verificationComment', '', RESOURCE_NAME)),
+    setVerification: (column, value) => {
+      if (session.value?.canVerify.value) pageState.setControls(column, value ?? '', RESOURCE_NAME)
+    },
+    setSkuQuantities: values => {
+      if (canWrite.value && !linked.value) form.value?.setSkuQuantities(pageState, values)
+    },
     gutterClass: computed(() => 'q-gutter-y-' + (props.gutter || ui.gutterFallback)),
     gridClass: computed(() => 'q-col-gutter-' + (props.gutter || ui.gutterFallback)),
     visible: computed(() => canWrite.value && session.value?.seeded.value &&
@@ -183,7 +196,8 @@ export function useQuotationCaptureContext (props) {
     },
     rfqs: computed(() => form.value?.activeRfqs.value || EMPTY),
     suppliers: computed(() => form.value?.rfqSuppliers.value || EMPTY),
-    lines: computed(() => form.value?.rfqItems.value || EMPTY),
+    masterSuppliers: computed(() => form.value?.masterSuppliers.value || EMPTY),
+    lines: computed(() => (linked.value ? form.value?.rfqItems.value : form.value?.directItems.value) || EMPTY),
     taxOptions: computed(() => form.value?.activeTaxGroups.value || EMPTY),
     quoted: computed(() => items.value.filter(isQuotedItem)),
     currencies: currency.activeCurrencies,
@@ -192,7 +206,7 @@ export function useQuotationCaptureContext (props) {
     chargeLabel,
     setCharge: (key, value) => set('ExtraChargesBreakup', stringifyCharges({ ...charges.value, [key]: value })),
     totals: computed(() => TOTALS.map(([label, key]) => ({ label, value: money(record.value[key]) }))),
-    fulfillments: computed(() => FULFILLMENTS.map(([label, key]) => ({ label, value: record.value[key] }))),
+    fulfillments: computed(() => linked.value ? FULFILLMENTS.map(([label, key]) => ({ label, value: record.value[key] })) : EMPTY),
     fulfillmentMarks,
     answerLabel: key => answers.value[key]?.option ?? answers.value[key]?.value ?? '—'
   }

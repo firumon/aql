@@ -1,5 +1,5 @@
 <template>
-  <div :class="[attrs.class, `q-gutter-y-${attrs.gutter || ui.gutterFallback}`]">
+  <div v-if="linked" :class="[attrs.class, `q-gutter-y-${attrs.gutter || ui.gutterFallback}`]">
     <SectionDividerLabel :label="title" />
 
     <q-card flat bordered :class="ui.cardClass">
@@ -36,5 +36,5 @@ defineOptions({ name: 'SupplierQuotationsViewQuotationFulfillment', inheritAttrs
 const attrs = useAttrs()
 defineProps({ title: { type: String, default: 'Fulfillment Summary' } })
 
-const { ui, pending, rowDelay, record, fulfillments } = useQuotationView()
+const { ui, pending, rowDelay, record, linked, fulfillments } = useQuotationView()
 </script>

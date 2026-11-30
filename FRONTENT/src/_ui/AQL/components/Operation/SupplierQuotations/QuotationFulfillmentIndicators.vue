@@ -1,5 +1,5 @@
 <template>
-  <div v-if="visible" :class="gutterClass">
+  <div v-if="visible && linked" :class="gutterClass">
     <SectionDividerLabel label="Fulfillment" />
     <q-card flat bordered :class="ui.cardClass">
       <q-card-section>
@@ -23,5 +23,5 @@ import { useQuotationCaptureContext } from 'src/_ui/AQL/composables/Operation/Su
 
 defineOptions({ name: 'SupplierQuotationsQuotationFulfillmentIndicators', inheritAttrs: false })
 const props = defineProps({ step: [Number, String], gutter: String })
-const { ui, visible, gutterClass, fulfillments, fulfillmentMarks } = useQuotationCaptureContext(props)
+const { ui, visible, linked, gutterClass, fulfillments, fulfillmentMarks } = useQuotationCaptureContext(props)
 </script>

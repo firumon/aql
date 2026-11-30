@@ -1,5 +1,5 @@
 import { computed, onMounted } from 'vue'
-import { findResourceConfig } from 'src/composables/resources/useResourceConfig'
+import { useResourceConfig } from 'src/composables/resources/useResourceConfig'
 import { usePageRecord } from 'src/composables/resources/usePageRecord'
 import { useAQLConfig } from 'src/_ui/AQL/composables/useAQLConfig'
 import { useSupplierQuotationPulse } from 'src/_resource/Operation/SupplierQuotations/Data/useSupplierQuotationPulse'
@@ -10,13 +10,17 @@ import {
 export function useQuotationIndexContext () {
   const ui = useAQLConfig()
   const pulse = useSupplierQuotationPulse()
+  const { allowed } = useResourceConfig('RFQs')
+  const canReadRFQs = computed(() => allowed('read'))
   return {
     ui,
     overview: computed(() => [
       { label: 'Pending Received', number: pulse.value.received, color: 'warning' },
-      { label: 'Pending Supplier Replies', number: pulse.value.pendingSupplierReplies, color: 'warning' },
-      { label: 'Unquoted Items Yet', number: pulse.value.unquotedItems, color: 'negative' },
-      { label: 'Short-Quantity Items', number: pulse.value.shortQuantityItems, color: 'orange' }
+      ...(canReadRFQs.value ? [
+        { label: 'Pending Supplier Replies', number: pulse.value.pendingSupplierReplies, color: 'warning' },
+        { label: 'Unquoted Items Yet', number: pulse.value.unquotedItems, color: 'negative' },
+        { label: 'Short-Quantity Items', number: pulse.value.shortQuantityItems, color: 'orange' }
+      ] : [])
     ]),
     expiry: computed(() => [
       { label: 'Nearly Expiring', number: pulse.value.nearlyExpiring, color: 'warning' },
@@ -30,7 +34,7 @@ export function useQuotationIndexContext () {
         color: progressColor(state), icon: progressIcon(state)
       }))
     ]),
-    rfqProgress: computed(() => pulse.value.rfqProgress),
+    rfqProgress: computed(() => canReadRFQs.value ? pulse.value.rfqProgress : []),
     rfqProgressSeries: [
       { key: 'responded', label: 'Responded', color: 'positive' },
       { key: 'pending', label: 'Pending Reply', color: 'warning' }
@@ -40,7 +44,9 @@ export function useQuotationIndexContext () {
 
 export function useQuotationIndexHydration () {
   const resources = ['SupplierQuotationItems', 'Suppliers', 'Currencies', 'RFQs', 'RFQSuppliers', 'RFQItems', 'SKUs', 'Products']
-  onMounted(() => Promise.all(resources
-    .filter(name => findResourceConfig(name)?.permissions?.canRead !== false)
-    .map(name => usePageRecord(name).reload())))
+  const { allowed } = useResourceConfig('RFQs')
+  const pages = resources.map(name => [name, usePageRecord(name)])
+  onMounted(() => Promise.all(pages
+    .filter(([name]) => allowed('read', name) && (!name.startsWith('RFQ') || allowed('read')))
+    .map(([, page]) => page.reload())))
 }

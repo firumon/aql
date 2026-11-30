@@ -3,13 +3,17 @@
     <SectionDividerLabel label="Quotation Details" />
     <q-card flat bordered :class="ui.cardClass">
       <q-card-section :class="gutterClass">
-        <q-select outlined emit-value map-options hide-bottom-space label="RFQ" option-value="Code" option-label="Code"
-          :options="rfqs" :disable="editing" :model-value="record.RFQCode" @update:model-value="set('RFQCode', $event)" />
-        <q-select outlined emit-value map-options hide-bottom-space label="Supplier" option-value="Code"
+        <q-select v-if="canReadRFQs" outlined clearable emit-value map-options hide-bottom-space label="RFQ"
+          option-value="Code" option-label="Code" :options="rfqs" :disable="editing"
+          :model-value="record.RFQCode || null" @update:model-value="set('RFQCode', $event)" />
+        <q-select v-if="linked" outlined emit-value map-options hide-bottom-space label="Supplier" option-value="Code"
           :option-label="row => row?.$supplier?.Name || row?.SupplierCode || row?.Code || ''"
-          :options="suppliers" :disable="editing || !record.RFQCode" :model-value="record.RFQSupplierCode"
+          :options="suppliers" :disable="editing" :model-value="record.RFQSupplierCode"
           :display-value="editing ? supplierName : undefined"
           @update:model-value="set('RFQSupplierCode', $event)" />
+        <q-select v-else outlined emit-value map-options hide-bottom-space label="Supplier"
+          :options="masterSuppliers" :disable="editing" :model-value="record.SupplierCode"
+          :display-value="editing ? supplierName : undefined" @update:model-value="set('SupplierCode', $event)" />
         <q-input outlined stack-label hide-bottom-space label="Date" type="date" :model-value="dayValue('Date')"
           @update:model-value="set('Date', $event)" />
         <div class="row" :class="gridClass+' '+gutterClass">
@@ -43,6 +47,7 @@ defineOptions({ name: 'SupplierQuotationsQuotationHeaderFields', inheritAttrs: f
 const props = defineProps({ step: [Number, String], gutter: String })
 const partialQuotingOptions = Object.freeze(['No', 'Yes'])
 const {
-  ui, visible, gutterClass, gridClass, record, editing, supplierName, rfqs, suppliers, currencies, dayValue, days, set, setDays
+  ui, visible, gutterClass, gridClass, record, editing, linked, canReadRFQs, supplierName, rfqs,
+  suppliers, masterSuppliers, currencies, dayValue, days, set, setDays
 } = useQuotationCaptureContext(props)
 </script>

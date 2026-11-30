@@ -5,7 +5,7 @@ export default {
   sections: ['PageHeader'],
   contents: [
     'QuotationHeaderFields', 'QuotedItemEntries', 'QuotationFinancials', 'QuotationFulfillmentIndicators',
-    'QuotationAmountSummary', 'RequirementAnswer', 'QuotationReview'
+    'QuotationAmountSummary', 'RequirementAnswer', 'QuotationReview', 'QuotationVerification'
   ],
   PropsPageHeader: { title: 'Capture Supplier Quotation', reload: false },
   PropsContent: ({ gutter }) => ({ gutter }),
@@ -16,5 +16,6 @@ export default {
   PropsQuotationAmountSummary: { step: 2 },
   PropsRequirementAnswer: { step: 'requirement' },
   PropsQuotationReview: { step: 'review' },
+  PropsQuotationVerification: { step: 'review' },
   ready: context => mountQuotationCapture(context)
 }

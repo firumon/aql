@@ -15,7 +15,7 @@
 
       <q-card-section v-else>
         <AppList :items="itemRows" item-key="code" :paginate="false" separator empty-icon="inventory_2"
-          empty-text="No RFQ items available.">
+          empty-text="No quoted items available.">
           <template #item="{ item, index }">
             <div class="full-width" :class="[ui.detailGridClass, ui.detailRowClass]" :style="rowDelay(index)">
               <div class="items-center" :class="[ui.detailLineClass, ui.detailRowClass]">
@@ -27,7 +27,7 @@
                 <q-badge v-if="!item.quoted" rounded color="grey-7" label="Unquoted" />
                 <q-badge v-else-if="item.avoided" rounded color="warning" label="Avoided" />
               </div>
-              <div :class="ui.detailLineClass">
+              <div v-if="linked && item.requestedQty != null" :class="ui.detailLineClass">
                 <span :class="ui.detailKeyClass">Requested Qty</span>
                 <span :class="ui.detailValClass">{{ item.requestedQty }} {{ item.requestedUom }}</span>
               </div>
@@ -48,11 +48,11 @@
                   <span :class="ui.detailKeyClass">Line Total</span>
                   <span :class="ui.detailValClass">{{ money(item.lineTotal) }}</span>
                 </div>
-                <div :class="ui.detailLineClass">
+                <div v-if="linked" :class="ui.detailLineClass">
                   <span :class="ui.detailKeyClass">Quality Fulfillment</span>
                   <span :class="ui.detailValClass">{{ item.quality || '—' }}</span>
                 </div>
-                <div :class="ui.detailLineClass">
+                <div v-if="linked" :class="ui.detailLineClass">
                   <span :class="ui.detailKeyClass">Delivery Fulfillment</span>
                   <span :class="ui.detailValClass">{{ item.delivery || '—' }}</span>
                 </div>
@@ -90,5 +90,5 @@ defineOptions({ name: 'SupplierQuotationsViewQuotedItems', inheritAttrs: false }
 const attrs = useAttrs()
 defineProps({ title: { type: String, default: 'Quoted Items & Totals' } })
 
-const { ui, pending, rowDelay, record, itemRows, totals, money } = useQuotationView()
+const { ui, pending, rowDelay, record, linked, itemRows, totals, money } = useQuotationView()
 </script>

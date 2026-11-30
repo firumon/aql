@@ -21,7 +21,7 @@
 
     <SectionDividerLabel label="Quoted Items" />
     <q-card flat bordered :class="ui.cardClass">
-      <AppList separator item-key="RFQItemCode" item-class="bg-transparent" empty-text="No quoted items."
+      <AppList separator item-class="bg-transparent" empty-text="No quoted items." :item-key="item => item.Code || item.RFQItemCode || item.SKU"
         :items="quoted" :item-bordered="false" :gutter="false" :paginate="false">
         <template #item="{ item }">
           <q-item-section>
@@ -29,7 +29,7 @@
             <q-item-label caption>
               {{ item.SKU }} · Qty {{ item.Quantity }} {{ item.UOM }} · MOQ {{ item.MOQ }} · Net rate {{ money(item.Rate) }}
             </q-item-label>
-            <q-item-label caption>
+            <q-item-label v-if="linked" caption>
               Quality {{ item.QualityFulfillment || '—' }} · Delivery {{ item.DeliveryFulfillment || '—' }}
             </q-item-label>
             <q-item-label v-if="item.Remarks" caption>{{ item.Remarks }}</q-item-label>
@@ -48,6 +48,6 @@ import { useQuotationCaptureContext } from 'src/_ui/AQL/composables/Operation/Su
 defineOptions({ name: 'SupplierQuotationsQuotationReview', inheritAttrs: false })
 const props = defineProps({ step: [Number, String], gutter: String })
 const {
-  ui, visible, gutterClass, summary, quoted, money, totals, fulfillments, requirements, answers, answerLabel
+  ui, visible, gutterClass, linked, summary, quoted, money, totals, fulfillments, requirements, answers, answerLabel
 } = useQuotationCaptureContext(props)
 </script>
