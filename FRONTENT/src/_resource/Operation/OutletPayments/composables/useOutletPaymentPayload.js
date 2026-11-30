@@ -1,17 +1,5 @@
-/**
- * OutletPayments › batch mutation payloads — Layer 2.
- *
- * Encapsulates cross-resource batch construction for:
- * 1. Payment creation + invoice state transition. PAID needs an exact match or an
- *    explicit residual waiver carrying a reason; anything else stays PARTIALLY_PAID.
- * 2. Payment cancellation + invoice state reversion ('Cancel', 'MarkPendingPayment', 'MarkPartiallyPaid', 'MarkPaid')
- *
- * Every builder returns an array of Nodes (UI_PAGE_STATE.md §5), or a one-element veto.
- *
- * PURE: no Vue refs, no Pinia stores, no injects.
- */
-
 import { textOrRef } from 'src/utils/appHelpers'
+import { toDateOnly } from 'src/utils/dateHelpers'
 import { resourceRow } from 'src/composables/resources/useResourceConfig'
 import { useAuth } from 'src/composables/core/useAuth'
 import {
@@ -35,7 +23,6 @@ import { stampFields } from 'src/utils/workflowStamp'
 const PAYMENTS = 'OutletPayments'
 const INVOICES = 'OutletConsumptionInvoices'
 
-// One wording for a recorded collection, used by the node chain and by the page.
 export const PAYMENT_RECORDED_MESSAGE = 'Payment recorded.'
 
 const text = (value) => (value == null ? '' : String(value).trim())
@@ -51,7 +38,7 @@ export function buildOutletPaymentInitNodes ({ actorName = '', outletCode = '' }
   return [{
     resource: PAYMENTS,
     record: resourceRow(PAYMENTS, {
-      Date: todayISO(),
+      Date: toDateOnly(new Date()),
       Username: text(actorName) || text(user.value?.name || user.value?.email),
       OutletCode: text(outletCode),
       Mode: 'Cash',
@@ -63,10 +50,6 @@ export function buildOutletPaymentInitNodes ({ actorName = '', outletCode = '' }
 }
 
 
-/**
- * The columns EVERY receipt row of one collection shares. One Mode, one Reference and one
- * collector are fanned across N rows here, so no screen writes a payment column itself.
- */
 export function paymentRowFields ({ mode = 'Cash', reference = '', username = '', actorName = '', comment = '', date = '', progress = 'SUBMITTED' } = {}) {
   const payMode = text(mode) || 'Cash'
   const user = text(username) || text(actorName) || 'Unknown'
@@ -83,12 +66,7 @@ export function paymentRowFields ({ mode = 'Cash', reference = '', username = ''
   }
 }
 
-/**
- * Stamp the shared columns onto the receipt rows the PAGE holds.
- *
- * Only what MOVED is written: the rows are watched, and an unchanged write would answer its
- * own watcher for ever (UI_PAGE_STATE.md §5B.3).
- */
+// Write only changed values so the row watcher does not run in a loop.
 export function stampPaymentRowsInPageState (pageState, options = {}) {
   const rows = pageState.getRecordRows(PAYMENTS)
   if (!rows.length) return
@@ -101,12 +79,9 @@ export function stampPaymentRowsInPageState (pageState, options = {}) {
   })
 }
 
-// ─── 1. Payment Creation Batch ────────────────────────────────────────────────
-
 export function buildOutletPaymentCreationNodes ({
   selectedOutletCode = '',
   selectedInvoices = [],
-  // The receipt rows the page holds, `[{ OutletConsumptionInvoiceCode, Amount }]`.
   rows = [],
   totalAmount = 0,
   mode = 'Cash',
@@ -196,15 +171,10 @@ export function buildOutletPaymentCreationNodes ({
   })
 
   for (const { invoice, code, allocated } of activeAllocations) {
-    // Derive Invoice State Transition
     const invBal = balanceDueOf(invoice, paymentsByInvoice.get(code) || [])
     const remaining = Math.max(0, Number((invBal - allocated).toFixed(2)))
 
     if (waiveResidual && isWaiverEligible(remaining, invoice.PriceListCode)) {
-      // THE INVOICE DOMAIN WRITES ITS OWN SETTLEMENT (Domain Payload Chains). Writing
-      // `SettlementReason`/`SettlementMismatchAmount` and the `ProgressPaid` stamps from
-      // here would be a second implementation of the invoice's own rule — the one the
-      // settle route calls — free to disagree with it the day either changes.
       const note = text(waiverComment) || waiverCommentOf(allocated, invBal, invoices.length, waiverReason)
       const settlement = buildSettlementNodes({
         record: invoice,
@@ -217,9 +187,6 @@ export function buildOutletPaymentCreationNodes ({
       if (settlement[0]?.valid === false) return settlement
       nodes.push(...settlement)
     } else {
-      // The invoice domain decides its own state walk. PAID only on an exact match: any
-      // leftover keeps it PARTIALLY_PAID until somebody settles it through the audited
-      // action and records why.
       const walk = buildInvoiceBalanceTransitionNodes({
         record: invoice,
         balance: remaining,
@@ -270,7 +237,6 @@ export function buildOutletPaymentAllocationNodes (allocations = {}, existingRec
     reload: [PAYMENTS, 'OutletConsumptionInvoices'],
     record: {
       ...row,
-      Date: row.Date || todayISO(),
       Mode: row.Mode || 'Cash',
       Username: row.Username || actor,
       Status: row.Status || 'Active',
@@ -378,10 +344,6 @@ export function buildOutletPaymentApproveNodes (allocationObj = {}, payment = {}
   return [paymentNode, ...invoiceNodes]
 }
 
-// ─── 2. Payment Cancellation Batch ────────────────────────────────────────────
-
-// The one statement of what a cancellation reason must be. The card disables its button on
-// it and the builder vetoes on it, so the two cannot disagree.
 export function cancellationCommentError (comment = '') {
   const reason = text(comment)
   return !reason || reason.length < 3
@@ -410,8 +372,7 @@ export function buildOutletPaymentCancellationNodes ({
   }
 
   const reason = text(comment)
-  // `requireComment: false` lets the page mount this batch while the reason is still being
-  // typed. The veto still guards the submit, so an empty reason can never be sent.
+  // The page can build a preview before the user types a reason.
   const commentError = requireComment ? cancellationCommentError(reason) : ''
   if (commentError) return [{ valid: false, message: commentError }]
 
@@ -441,7 +402,6 @@ export function buildOutletPaymentCancellationNodes ({
 
     const remaining = Math.max(0, Number((total - otherPaid).toFixed(2)))
 
-    // Again the invoice's own walk, from the balance this cancellation leaves behind.
     const walk = buildInvoiceBalanceTransitionNodes({
       record: invoice,
       balance: remaining,
@@ -455,7 +415,6 @@ export function buildOutletPaymentCancellationNodes ({
   return nodes
 }
 
-// ─── Composable Wrapper ───────────────────────────────────────────────────────
 
 
 

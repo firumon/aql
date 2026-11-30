@@ -116,7 +116,7 @@ On **View**, **Edit History** shows when each edit was made, who made it, why, a
 
 ### 3.7 Payment Collections & Settlement (`OutletPayments`)
 1. **Collection**: Representative collects payment (cheque, bank transfer, or cash) on due date.
-2. **Receipting**: An `OutletPayments` record is created for the outlet. When opened from an invoice, that invoice starts selected. Invoice choices made during entry stay on a submitted payment while it waits for approval. The approver can change the allocation before approving it.
+2. **Receipting**: An `OutletPayments` record is created for the outlet. On Record Payment, the payment date starts as today. You can pick a past or future date. The form needs a valid date to save. The collector name is filled in for you. When opened from an invoice, that invoice starts selected. Invoice choices made during entry stay on a submitted payment while it waits for approval. The approver can change the allocation before approving it.
 3. **Settlement**: An approved payment changes the linked invoice balances. A fully paid invoice is marked paid, restoring the outlet's credit limit.
 
 ---
