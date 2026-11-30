@@ -67,6 +67,9 @@ This document describes the procurement-related sheet families used for purchasi
 ## Supplier Quotation Response Capture
 
 - `SupplierQuotations` has 42 columns before audit fields. Links and quote details are `Code`, `ProcurementCode`, `RFQCode`, `RFQSupplierCode`, `SupplierCode`, `Date`, `ValidUntilDate`, `SupplierQuotationReference`, `Username`, and `Remarks`.
+- `RFQCode` and `RFQSupplierCode` can be blank for a direct quote. The required fields are
+  `ProcurementCode`, `SupplierCode`, `Date`, `Username`, and `Currency`. When `RFQCode` is blank,
+  `AccessRegion` comes from the user.
 - `PartialQuoting` allows `Yes` or `No` and starts as `No`.
 - Fulfillment columns are `ItemFulfillment`, `QuantityFulfillment`, `DeliveryFulfillment`, and `QualityFulfillment`. Item fulfillment is `Yes` when all RFQ items are quoted. Quantity fulfillment is `Yes` when every quoted line meets the requested quantity. Both fields also allow `No`. Delivery and quality allow `Yes`, `No`, and `Partial`.
 - Money columns are `Currency`, `SubtotalAmount`, `DiscountAmount`, `TaxAmount`, `RecoverableTaxAmount`, `ExtraCharges`, `ExtraChargesBreakup`, and `TotalAmount`. The charge split is JSON with `freight`, `commission`, `handling`, and `other`. Total is subtotal minus discount, plus tax and extra charges.
@@ -76,7 +79,8 @@ This document describes the procurement-related sheet families used for purchasi
   `RFQItemCode`, `SKU`, `SupplierItemCode`, `TaxCode`, `UOM`, `Description`, `Quantity`, `Rate`, `MOQ`,
   `QualityFulfillment`, `DeliveryFulfillment`, `Avoided`, `Remarks`, and `Status`. Quality uses
   `LOW`, `SAME`, or `HIGH`. Delivery uses `Yes` or `No`. The line amount is quantity times net rate.
-  The same RFQ item can appear only once per quote.
+  The required fields are `SupplierQuotationCode`, `SKU`, and `UOM`. `RFQItemCode` can be blank.
+  When both codes are filled, the `SupplierQuotationCode+RFQItemCode` pair must be unique.
 - `SupplierItemCode` holds the supplier's own item or part code. `TaxCode` links to `Taxes`. Both
   are optional and appear only on quote Add and Edit. A new line starts with `SKU.TaxCode` when
   the SKU has one. Clearing it saves a blank. The code serves as a reference. Users enter the quote
@@ -103,6 +107,8 @@ See [the procurement workflow](WORKFLOW_PROCUREMENT.md#supplier-quotations) for 
   `ProcurementCodes`, `SupplierQuotationCodes`, `PODate`, `ExpectedDeliveryDate`, `ShipToWarehouseCode`,
   and `Username`. The two plural code fields store comma-separated lists. The ship-to warehouse
   sets `AccessRegion`, with the user as the fallback.
+- `SupplierQuotationCodes` can be blank for a direct order. The required fields are
+  `SupplierCode`, `ProcurementCodes`, `PODate`, `ShipToWarehouseCode`, and `Currency`.
 - Money fields are `Currency`, `SubtotalAmount`, `DiscountAmount`, `TaxAmount`, `RecoverableTaxAmount`,
   `ExtraCharges`, `ExtraChargesBreakup`, and `TotalAmount`. Currency starts as `AED`. Amounts start
   at zero. The charge split has four keys: `freight`, `commission`, `handling`, and `other`.
@@ -116,8 +122,8 @@ See [the procurement workflow](WORKFLOW_PROCUREMENT.md#supplier-quotations) for 
 - `PurchaseOrderItems` has 12 columns before audit fields. They are `Code`, `PurchaseOrderCode`,
   `SupplierQuotationItemCodes`, `SKU`, `UOM`, `SupplierItemCode`, `Description`, `Quantity`, `Rate`,
   `TaxCode`, `Remarks`, and `Status`. `SupplierQuotationItemCodes` holds the source
-  `SupplierQuotationItems.Code` values as a comma-separated list (CSV). The required fields are
-  `PurchaseOrderCode`, `SupplierQuotationItemCodes`, `SKU`, and `Quantity`.
+  `SupplierQuotationItems.Code` values as a comma-separated list (CSV). This field can be blank.
+  The required fields are `PurchaseOrderCode`, `SKU`, and `Quantity`.
 - `UniqueCompositeHeaders` is empty. The same SKU can be on separate lines when the rate,
   tax code, or supplier item code differs. Quantity and Rate start at zero.
 - In the PO rebuild, the line starts with the quote item's `TaxCode`. It uses `SKU.TaxCode` if
@@ -137,14 +143,15 @@ The `PurchaseOrders.ListViews` seed has eight views. All eight turn off row acti
 | `AwaitingItems` | Active `SENT`, `ACKNOWLEDGED`, and `SUPPLIER_CONFIRMED` orders. |
 | `DueIn7Days` | Active open orders due within seven days, including overdue orders. |
 | `Done` | Active `CLOSED` and `CANCELLED` orders, newest settled first. |
-| `UnorderedItems` | Read-only alert for accepted quote items missing from active open orders. |
-| `QtyDiscrepancy` | Read-only alert for active open order lines with different ordered and quoted quantities. |
+| `UnorderedItems` | Read-only alert for accepted quote items missing from active open orders. Needs read access to `SupplierQuotations`. |
+| `QtyDiscrepancy` | Read-only alert for active open order lines with different ordered and quoted quantities. Needs read access to `SupplierQuotations`. |
 
 See [Purchase Orders seed settings](UI_LIST_VIEWS_ITEMS.md#purchase-orders-seed-settings)
 for what each row shows.
 
-On existing resource rows, **Sync APP.Resources from Code** keeps filled cells for `AccessRegionSource`,
-`Settings`, `Options`, and `ListViews`. Those cells need their own update when applying this setup.
+On existing resource rows, **Sync APP.Resources from Code** updates `RequiredHeaders`. It keeps
+saved `ListViews` with view entries, along with filled `AccessRegionSource`, `Settings`, and `Options`.
+Use **Manage Lists** to apply the new captions and permissions to saved quote and order views.
 
 See [the purchase order workflow](WORKFLOW_PROCUREMENT.md#33-purchase-order-module-purchaseorders)
 for order rules, notes, cancellations, and the receiving handoff.

@@ -84,16 +84,21 @@ Its permission is `any,verify,reject,cancel,create`. The row rules live in
 | `POGenerated` | PO Generated | Active `PO_GENERATED` quotes. Fulfillment, expiry, and quoted total. Teal highlight. |
 | `ExpiringSoon` | Expiring in 7 Days | Active `RECEIVED`, `VERIFIED`, or `SELECTED` quotes that expire today or within seven days on running RFQs. Progress, expiry, and quoted total. Warning tab. |
 | `ExpiredWithoutDecision` | Expired Without Decision | Expired active `RECEIVED` quotes on running RFQs. Expiry and quoted total. Negative tab. |
-| `Done` | Done | Active `CLOSED`, `REJECTED`, and `CANCELLED` quotes, newest settled first. Left shows RFQ and quote date, supplier name, then settled actor and date. Right shows progress above the settled comment. Rejected and cancelled use the negative color. Closed and the default use grey. |
+| `Done` | Done | Active `CLOSED`, `REJECTED`, and `CANCELLED` quotes, newest settled first. Left shows the source code and quote date, supplier name, then who settled the quote and when. Right shows progress above the settled comment. Rejected and cancelled use the negative color. Closed and the default use grey. |
 | `AllFulfilledQuotes` | All Fulfilled Quotes | Active quotes with all four fulfillment fields set to Yes. Skips `CANCELLED`. Shows progress, fulfillment, and quoted total. Positive tab. |
 | `RunningItems` | Running Items | One row per SKU on running RFQs. Left shows item name, total requested quantity, then quote count. Right shows the lowest unit price above the supplier name. Only quotes that meet the line quantity can set the best price. |
 | `UnquotedItems` | Unquoted Items | Running RFQ lines with no counted quotes. Left shows RFQ code above the item name. Right shows the requested quantity in an outlined chip. |
 | `ShortQuantityItems` | Short Quantity Items | Running RFQ lines with quotes that all fall short. Left shows RFQ code, item name, then quote count. Right shows the highest quoted quantity over the requested quantity in an outlined chip, such as `5 / 15 PCS`. |
 
-A running RFQ is active and in `SENT`. Quote rows show `{$supplier.Name}` and
-`{RFQCode} | {displayQuotationDate}`. The date comes from `Date`, with `CreatedAt`
+A running RFQ is active and in `SENT`. All eight quote views show `{$supplier.Name}` and
+`{displaySourceCode} | {displayQuotationDate}`. The source code is `RFQCode` when filled,
+or the quote's `Code` when blank. The date comes from `Date`, with `CreatedAt`
 as a fallback. Fulfillment marks appear in this order: Items, Qty, Delivery,
-and Quality. The quoted total appears only when Item and Quantity both have Yes.
+and Quality. Direct quotes (blank `RFQCode`) show their quoted total even without
+fulfillment marks. Quotes linked to an RFQ show their quoted total when Item and Quantity both have Yes.
+
+`AllFulfilledQuotes`, `RunningItems`, `UnquotedItems`, and `ShortQuantityItems` need read access
+to `RFQs`. Each view sets `"permission": { "RFQs": "read" }`.
 The three item views use `target: false` and `props: { clickable: false }`.
 Their rows stay on the list when clicked.
 
@@ -114,7 +119,8 @@ The first six views show the supplier name and the order code with the order dat
 | `QtyDiscrepancy` | Qty Discrepancy | Active open order lines with different ordered and quoted quantities. Shows order code, item name, supplier name, and ordered / quoted quantity with the unit in an outlined chip. |
 
 Pending Approval and Ready to Send skip the progress label because each has one
-progress value. Both alert views set `target: false` and `props: { clickable: false }`.
+progress value. `UnorderedItems` and `QtyDiscrepancy` need read access to `SupplierQuotations`.
+Both set `"permission": { "SupplierQuotations": "read" }`, `target: false`, and `props: { clickable: false }`.
 The alert rows show the linked supplier name through `$supplier.Name`.
 
 ### Progress shown by the list name

@@ -939,7 +939,7 @@ function initAppResourcesCodeConfig() {
         CodeSequenceLength: 5,
         LastDataUpdatedAt: 0,
         Audit: 'TRUE',
-        RequiredHeaders: 'ProcurementCode,RFQCode,RFQSupplierCode,SupplierCode,Date,Username,Currency',
+        RequiredHeaders: 'ProcurementCode,SupplierCode,Date,Username,Currency',
         UniqueHeaders: '',
         UniqueCompositeHeaders: '',
         DefaultValues: JSON.stringify({
@@ -1050,38 +1050,91 @@ function initAppResourcesCodeConfig() {
         Reports: '',
         CustomUIName: '',
         ListViews: JSON.stringify([
-          { name: 'Received', default: true, icon: 'mark_email_read', color: 'warning', permission: 'any,verify,reject,cancel,create', actions: false, item: { layout: 'caption,label,caption', labels: ['{$supplier.Name}'], captions: ['{RFQCode} | {displayQuotationDate}', '{displayFulfillmentSummary}'], metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}', metaColor: 'warning', highlight: 'warning' } },
-          { name: 'Verified', icon: 'verified', color: 'positive', actions: false, item: { layout: 'caption,label,caption', labels: ['{$supplier.Name}'], captions: ['{RFQCode} | {displayQuotationDate}', '{displayFulfillmentSummary}'], metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}', metaColor: 'positive', highlight: 'positive' } },
-          { name: 'Selected', icon: 'how_to_reg', color: 'primary', actions: false, item: { layout: 'caption,label,caption', labels: ['{$supplier.Name}'], captions: ['{RFQCode} | {displayQuotationDate}', '{displayFulfillmentSummary}'], metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}', metaColor: 'primary', highlight: 'primary' } },
-          { name: 'POGenerated', label: 'PO Generated', icon: 'receipt_long', color: 'teal', actions: false, item: { layout: 'caption,label,caption', labels: ['{$supplier.Name}'], captions: ['{RFQCode} | {displayQuotationDate}', '{displayFulfillmentSummary}'], metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}', metaColor: 'teal', highlight: 'teal' } },
-          { name: 'ExpiringSoon', label: 'Expiring in 7 Days', color: 'warning', actions: false, item: { layout: 'caption,label,caption', labels: ['{$supplier.Name}'], captions: ['{RFQCode} | {displayQuotationDate}', '{displayProgressLabel}'], metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}' } },
-          { name: 'ExpiredWithoutDecision', label: 'Expired Without Decision', color: 'negative', actions: false, item: { layout: 'caption,label', labels: ['{$supplier.Name}'], captions: ['{RFQCode} | {displayQuotationDate}'], metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}' } },
+          {
+            name: 'Received', default: true, icon: 'mark_email_read', color: 'warning',
+            permission: 'any,verify,reject,cancel,create', actions: false,
+            item: {
+              layout: 'caption,label,caption', labels: ['{$supplier.Name}'],
+              captions: ['{displaySourceCode} | {displayQuotationDate}', '{displayFulfillmentSummary}'],
+              metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}', metaColor: 'warning', highlight: 'warning'
+            }
+          },
+          {
+            name: 'Verified', icon: 'verified', color: 'positive', actions: false,
+            item: {
+              layout: 'caption,label,caption', labels: ['{$supplier.Name}'],
+              captions: ['{displaySourceCode} | {displayQuotationDate}', '{displayFulfillmentSummary}'],
+              metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}', metaColor: 'positive', highlight: 'positive'
+            }
+          },
+          {
+            name: 'Selected', icon: 'how_to_reg', color: 'primary', actions: false,
+            item: {
+              layout: 'caption,label,caption', labels: ['{$supplier.Name}'],
+              captions: ['{displaySourceCode} | {displayQuotationDate}', '{displayFulfillmentSummary}'],
+              metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}', metaColor: 'primary', highlight: 'primary'
+            }
+          },
+          {
+            name: 'POGenerated', label: 'PO Generated', icon: 'receipt_long', color: 'teal', actions: false,
+            item: {
+              layout: 'caption,label,caption', labels: ['{$supplier.Name}'],
+              captions: ['{displaySourceCode} | {displayQuotationDate}', '{displayFulfillmentSummary}'],
+              metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}', metaColor: 'teal', highlight: 'teal'
+            }
+          },
+          {
+            name: 'ExpiringSoon', label: 'Expiring in 7 Days', color: 'warning', actions: false,
+            item: {
+              layout: 'caption,label,caption', labels: ['{$supplier.Name}'],
+              captions: ['{displaySourceCode} | {displayQuotationDate}', '{displayProgressLabel}'],
+              metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}'
+            }
+          },
+          {
+            name: 'ExpiredWithoutDecision', label: 'Expired Without Decision', color: 'negative', actions: false,
+            item: {
+              layout: 'caption,label', labels: ['{$supplier.Name}'], captions: ['{displaySourceCode} | {displayQuotationDate}'],
+              metaLabel: '{displayExpiryLabel}', metaCaption: '{displayQuotedTotal}'
+            }
+          },
           {
             name: 'Done', color: 'grey-7', actions: false,
             item: {
               layout: 'caption,label,caption', labels: ['{$supplier.Name}'],
-              captions: ['{RFQCode} | {displayQuotationDate}', '{displaySettledBy} | {displaySettledDate}'],
+              captions: ['{displaySourceCode} | {displayQuotationDate}', '{displaySettledBy} | {displaySettledDate}'],
               metaLayout: 'label,caption', metaLabel: '{displayProgressLabel}', metaCaption: '{displaySettledComment}',
               metaColor: { column: 'Progress', default: 'grey-7', map: { REJECTED: 'negative', CANCELLED: 'negative', CLOSED: 'grey-7' } }
             }
           },
-          { name: 'AllFulfilledQuotes', label: 'All Fulfilled Quotes', color: 'positive', actions: false, item: { layout: 'caption,label,caption,caption', labels: ['{$supplier.Name}'], captions: ['{RFQCode} | {displayQuotationDate}', '{displayProgressLabel}', '{displayFulfillmentSummary}'], metaCaption: '{displayQuotedTotal}' } },
           {
-            name: 'RunningItems', label: 'Running Items', target: false, props: { clickable: false }, actions: false,
+            name: 'AllFulfilledQuotes', label: 'All Fulfilled Quotes', color: 'positive',
+            permission: { RFQs: 'read' }, actions: false,
+            item: {
+              layout: 'caption,label,caption,caption', labels: ['{$supplier.Name}'],
+              captions: ['{displaySourceCode} | {displayQuotationDate}', '{displayProgressLabel}', '{displayFulfillmentSummary}'],
+              metaCaption: '{displayQuotedTotal}'
+            }
+          },
+          {
+            name: 'RunningItems', label: 'Running Items', permission: { RFQs: 'read' },
+            target: false, props: { clickable: false }, actions: false,
             item: {
               layout: 'label,caption,caption', labels: ['{displayItemName}'], captions: ['{displayRequestedQty}', '{displayQuoteCount}'],
               metaLayout: 'label,caption', metaLabel: '{displayBestPrice}', metaCaption: '{displayBestQuoter}'
             }
           },
           {
-            name: 'UnquotedItems', label: 'Unquoted Items', target: false, props: { clickable: false }, actions: false,
+            name: 'UnquotedItems', label: 'Unquoted Items', permission: { RFQs: 'read' },
+            target: false, props: { clickable: false }, actions: false,
             item: {
               layout: 'caption,label', captions: ['{RFQCode}'], labels: ['{displayItemName}'],
               metaChip: '{displayRequestedQty}', chipOutline: true
             }
           },
           {
-            name: 'ShortQuantityItems', label: 'Short Quantity Items', target: false, props: { clickable: false }, actions: false,
+            name: 'ShortQuantityItems', label: 'Short Quantity Items', permission: { RFQs: 'read' },
+            target: false, props: { clickable: false }, actions: false,
             item: {
               layout: 'caption,label,caption', captions: ['{RFQCode}', '{displayQuoteCount}'], labels: ['{displayItemName}'],
               metaChip: '{displayShortQtyRatio}', chipOutline: true
@@ -1115,7 +1168,7 @@ function initAppResourcesCodeConfig() {
         CodeSequenceLength: 6,
         LastDataUpdatedAt: 0,
         Audit: 'TRUE',
-        RequiredHeaders: 'SupplierQuotationCode,RFQItemCode,SKU,UOM',
+        RequiredHeaders: 'SupplierQuotationCode,SKU,UOM',
         UniqueHeaders: '',
         UniqueCompositeHeaders: 'SupplierQuotationCode+RFQItemCode',
         DefaultValues: '{"Status":"Active","Quantity":0,"Rate":0,"MOQ":0,"Avoided":"","TaxCode":""}',
@@ -1168,7 +1221,7 @@ function initAppResourcesCodeConfig() {
         CodeSequenceLength: 5,
         LastDataUpdatedAt: 0,
         Audit: 'TRUE',
-        RequiredHeaders: 'SupplierCode,ProcurementCodes,SupplierQuotationCodes,PODate,ShipToWarehouseCode,Currency',
+        RequiredHeaders: 'SupplierCode,ProcurementCodes,PODate,ShipToWarehouseCode,Currency',
         UniqueHeaders: '',
         UniqueCompositeHeaders: '',
         DefaultValues: JSON.stringify({
@@ -1326,6 +1379,7 @@ function initAppResourcesCodeConfig() {
             },
             {
               name: 'UnorderedItems', label: 'Unordered Items', color: 'negative',
+              permission: { SupplierQuotations: 'read' },
               target: false, props: { clickable: false }, actions: false,
               item: {
                 layout: 'caption,label,caption', captions: ['{SupplierQuotationCode}', '{$supplier.Name}'],
@@ -1334,6 +1388,7 @@ function initAppResourcesCodeConfig() {
             },
             {
               name: 'QtyDiscrepancy', label: 'Qty Discrepancy', color: 'orange',
+              permission: { SupplierQuotations: 'read' },
               target: false, props: { clickable: false }, actions: false,
               item: {
                 layout: 'caption,label,caption', captions: ['{PurchaseOrderCode}', '{$supplier.Name}'],
@@ -1369,7 +1424,7 @@ function initAppResourcesCodeConfig() {
         CodeSequenceLength: 6,
         LastDataUpdatedAt: 0,
         Audit: 'TRUE',
-        RequiredHeaders: 'PurchaseOrderCode,SupplierQuotationItemCodes,SKU,Quantity',
+        RequiredHeaders: 'PurchaseOrderCode,SKU,Quantity',
         UniqueHeaders: '',
         UniqueCompositeHeaders: '',
         DefaultValues: '{"Status":"Active","Quantity":0,"Rate":0}',
