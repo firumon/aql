@@ -469,12 +469,6 @@ const IRREGULAR_SINGULARS = Object.fromEntries(
   Object.entries(IRREGULAR_PLURALS).map(([k, v]) => [v, k])
 )
 
-/**
- * Best-effort singularize an English plural word.
- * English pluralization is lossy to reverse; covers common cases.
- * @param {string} word
- * @returns {string}
- */
 export function singularize(word) {
   if (!word) return word
   const lower = word.toLowerCase()
@@ -494,6 +488,8 @@ export function singularize(word) {
     if (['kni', 'li', 'wi'].some(s => stem.toLowerCase().endsWith(s))) return stem + 'fe'
     return stem + 'f'
   }
+
+  if (/(house|purchase|expense|case|phase|release|license|purpose)s$/.test(lower)) return word.slice(0, -1)
 
   if (/(ses|xes|zes|ches|shes)$/.test(lower)) return word.slice(0, -2)
 
