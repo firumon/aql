@@ -12,6 +12,7 @@ export const CLOSED = 'CLOSED'
 export const CANCELLED = 'CANCELLED'
 
 export const AWAITING_STATES = [SENT, ACKNOWLEDGED, SUPPLIER_CONFIRMED]
+export const RECEIVABLE_STATES = [APPROVED, SENT, ACKNOWLEDGED, SUPPLIER_CONFIRMED]
 export const OPEN_STATES = [CREATED, APPROVED, ...AWAITING_STATES, RECEIVED]
 export const DONE_STATES = [CLOSED, CANCELLED]
 export const CANCELABLE_STATES = [CREATED, APPROVED, SENT, ACKNOWLEDGED]
@@ -50,7 +51,7 @@ export const canAcknowledge = row => isActiveRow(row) && progressOf(row) === SEN
 export const canSupplierConfirm = row => isActiveRow(row) && progressOf(row) === ACKNOWLEDGED
 export const canClose = row => isActiveRow(row) && CLOSEABLE_STATES.includes(progressOf(row))
 export const canCancel = row => isActiveRow(row) && CANCELABLE_STATES.includes(progressOf(row))
-export const canReceive = row => isActiveRow(row) && progressOf(row) === SUPPLIER_CONFIRMED
+export const canReceive = row => isActiveRow(row) && RECEIVABLE_STATES.includes(progressOf(row))
 
 export function stampOf (row, state = progressOf(row)) {
   if (state === CREATED) return { at: row?.CreatedAt || '', by: row?.Username || row?.CreatedBy || '', comment: '' }

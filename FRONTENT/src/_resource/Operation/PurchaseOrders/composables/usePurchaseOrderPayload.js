@@ -3,7 +3,7 @@ import { resourceRow } from 'src/composables/resources/useResourceConfig'
 import { batchRef } from 'src/utils/appHelpers'
 import { addDays, toDateOnly } from 'src/utils/dateHelpers'
 import { stampFields } from 'src/utils/workflowStamp'
-import { canCancel as receivingBlocksCancel } from 'src/_resource/Operation/POReceivings/composables/usePOReceivingProgress'
+import { isNonCancelledReceiving as receivingBlocksCancel } from 'src/_resource/Operation/POReceivings/composables/usePOReceivingProgress'
 import { buildRFQCloseNode, buildRFQReopenNode } from 'src/_resource/Operation/RFQs/composables/useRFQPayload'
 import { canClose as canCloseRFQ } from 'src/_resource/Operation/RFQs/composables/useRFQProgress'
 import {
