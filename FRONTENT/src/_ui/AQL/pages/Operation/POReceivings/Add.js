@@ -1,13 +1,12 @@
-// Two steps: which order arrived, then the counts. Both cards are shared with Edit.
+import {
+  mountReceivingForm, receivingWizard
+} from 'src/_ui/AQL/composables/Operation/POReceivings/useReceivingFormContext'
+
 export default {
+  ...receivingWizard,
   sections: ['PageHeader'],
-  contents: ['ReceivingHeaderForm', 'InspectionGrid'],
-
-  PropsPageHeader: {
-    title: 'New PO Receiving',
-    reload: false
-  },
-
-  PropsReceivingHeaderForm: { step: 1 },
-  PropsInspectionGrid: { step: 2 }
+  contents: [...receivingWizard.contents, 'ReceivingConfirmation'],
+  PropsPageHeader: { title: 'Create PO Receiving', reload: false },
+  PropsReceivingConfirmation: { step: 3 },
+  ready: context => mountReceivingForm(context)
 }

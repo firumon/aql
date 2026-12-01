@@ -1,144 +1,82 @@
-import { computed, onMounted } from 'vue'
-import { usePageRecord } from 'src/composables/resources/usePageRecord'
-import { useSkuResource } from 'src/_resource/Master/SKUs/composables/useSkuResource'
+import { computed, inject } from 'vue'
+import { useResourceConfig } from 'src/composables/resources/useResourceConfig'
+import { useResourceNav } from 'src/composables/resources/useResourceNav'
+import { toDateOnly, toDateTime24 } from 'src/utils/dateHelpers'
+import { parseCodes } from 'src/_resource/Operation/PurchaseOrders/composables/usePurchaseOrderProgress'
+import { RESOURCE_NAME, usePOReceivingResource } from 'src/_resource/Operation/POReceivings/composables/usePOReceivingResource'
+import { receivingItemSummary } from 'src/_resource/Operation/POReceivings/composables/usePOReceivingInspection'
 import {
-  progressLabel,
-  progressColor,
-  progressIcon,
-  lineProgressLabel,
-  lineProgressColor,
-  lineProgressIcon,
-  canConfirm,
-  canGenerateGrn,
-  canCancel,
-  isEditable,
-  workflowStamps
+  progressLabel, progressColor, progressIcon, itemProgressLabel, itemProgressColor, resolutionLabel, resolutionColor, workflowStamps
 } from 'src/_resource/Operation/POReceivings/composables/usePOReceivingProgress'
-import {
-  acceptedQty,
-  shortQty,
-  excessQty,
-  lineOutcome,
-  summarizeItems,
-  normalizeNumber
-} from 'src/_resource/Operation/POReceivings/composables/usePOReceivingInspection'
-import { useReceivingViewContext } from './useReceivingViewContext'
+import { useAQLConfig } from 'src/_ui/AQL/composables/useAQLConfig'
 
-const CHILD = 'POReceivingItems'
+const contexts = new WeakMap()
+const LINKS = [
+  { label: 'Purchase Order', field: 'PurchaseOrderCode', resource: 'PurchaseOrders', slug: 'purchase-orders' },
+  { label: 'Procurements', field: 'ProcurementCodes', resource: 'Procurements', slug: 'procurements' }
+]
+const line = (label, value) => ({ label, value })
+const values = rows => rows.filter(row => row.value !== '' && row.value != null)
 
-const text = (value) => String(value ?? '').trim()
-const asRow = (value) => (value && typeof value === 'object' ? value : {})
-const isActive = (value) => text(asRow(value).Status || 'Active') === 'Active'
-
-export { progressLabel, progressColor, progressIcon, lineProgressLabel, lineProgressColor, lineProgressIcon, workflowStamps }
-
-export function formatStampDate (value) {
-  const raw = text(value)
-  if (!raw) return ''
-  const parsed = new Date(raw)
-  if (Number.isNaN(parsed.getTime())) return raw
-  return parsed.toLocaleString(undefined, {
-    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+function receivingView (resourceRecord) {
+  const source = usePOReceivingResource()
+  const { allowed } = useResourceConfig(RESOURCE_NAME)
+  const nav = useResourceNav()
+  const record = resourceRecord.record
+  const pending = resourceRecord.loading
+  const progress = computed(() => {
+    const state = record.value?.Progress
+    return { label: progressLabel(state), color: progressColor(state), icon: progressIcon(state) }
   })
+  const date = computed(() => toDateOnly(record.value?.Date))
+  const details = computed(() => {
+    const row = record.value
+    return [
+      line('Supplier', source.supplierName(row?.SupplierCode)), line('Warehouse', source.warehouseName(row?.WarehouseCode)),
+      line('Supplier Reference', row?.SupplierReference)
+    ]
+  })
+  const header = computed(() => values([
+    line('Receiving Code', record.value?.Code), line('Date', date.value), ...details.value, line('Inspected By', record.value?.Username)
+  ]))
+  const linkedRecords = computed(() => LINKS.map(link => ({
+    ...link, codes: parseCodes(record.value?.[link.field]), clickable: allowed('read', link.resource)
+  })).filter(link => link.codes.length))
+  const items = computed(() => source.itemsOf(record.value?.Code))
+  const itemRows = computed(() => items.value.map(row => ({
+    code: row.Code, name: source.skuName(row.SKU), type: row.Type, qty: [row.Quantity, row.UOM].filter(Boolean).join(' '),
+    resolution: resolutionLabel(row.Resolution), resolutionColor: resolutionColor(row.Resolution),
+    progress: itemProgressLabel(row.Progress), progressColor: itemProgressColor(row.Progress),
+    comment: row.Comment,
+    stamps: [
+      { label: 'Started', at: row.ProgressInProgressAt, by: row.ProgressInProgressBy, comment: row.ProgressInProgressComment },
+      { label: 'Finished', at: row.ProgressCompletedAt, by: row.ProgressCompletedBy, comment: row.ProgressCompletedComment }
+    ].filter(stamp => stamp.at || stamp.by || stamp.comment).map(stamp => ({ ...stamp, at: toDateTime24(stamp.at) }))
+  })))
+  const summary = computed(() => {
+    const { accepted, rejected, count, settled } = receivingItemSummary(items.value)
+    return [line('Item Entries', count), line('Accepted Qty', accepted), line('Rejected Qty', rejected), line('Items Settled', settled)]
+  })
+  const events = computed(() => workflowStamps(record.value))
+  const actionSummary = computed(() => values([
+    line('Receiving', record.value?.Code), line('Date', date.value),
+    line('Purchase Order', record.value?.PurchaseOrderCode), ...details.value
+  ]))
+  return {
+    record, pending, progress, header, linkedRecords, items, itemRows, summary, events, actionSummary,
+    openLink: (link, code) => {
+      if (allowed('read', link.resource)) nav.goTo('view', { scope: 'operation', resourceSlug: link.slug, code })
+    }
+  }
 }
 
-export function useReceivingView () {
-  const { resourceRecord } = useReceivingViewContext()
-
-  const receivingItems = usePageRecord(CHILD)
-  const purchaseOrders = usePageRecord('PurchaseOrders')
-  const goodsReceipts = usePageRecord('GoodsReceipts')
-  const procurements = usePageRecord('Procurements')
-  const skus = usePageRecord('SKUs')
-  const products = usePageRecord('Products')
-
-  const { skuLabelOf } = useSkuResource()
-
-  onMounted(() => {
-    ;[receivingItems, purchaseOrders, goodsReceipts, procurements, skus, products]
-      .forEach((resource) => resource.reload())
-  })
-
-  const receiving = computed(() => resourceRecord?.record?.value || null)
-  const loading = computed(() => resourceRecord?.loading?.value === true)
-  const pending = computed(() => !receiving.value && loading.value)
-
-  const items = computed(() => {
-    const code = text(receiving.value?.Code)
-    if (!code) return []
-    return receivingItems.items.value
-      .map(asRow)
-      .filter((row) => text(row.POReceivingCode) === code && isActive(row) && text(row.Code))
-  })
-
-  const lines = computed(() => items.value.map((row) => {
-    const label = skuLabelOf(text(row.SKU))
-    return {
-      code: text(row.Code),
-      sku: text(row.SKU),
-      primary: label.primary,
-      secondary: label.secondary,
-      expected: normalizeNumber(row.ExpectedQty),
-      received: normalizeNumber(row.ReceivedQty),
-      damaged: normalizeNumber(row.DamagedQty),
-      rejected: normalizeNumber(row.RejectedQty),
-      accepted: acceptedQty(row),
-      short: shortQty(row),
-      excess: excessQty(row),
-      outcome: lineOutcome(row),
-      rejectedReason: text(row.RejectedReason),
-      remarks: text(row.Remarks)
-    }
-  }))
-
-  const summary = computed(() => summarizeItems(items.value))
-
-  const purchaseOrder = computed(() => {
-    const code = text(receiving.value?.PurchaseOrderCode)
-    if (!code) return null
-    return purchaseOrders.items.value.map(asRow).find((row) => text(row.Code) === code) || null
-  })
-
-  const goodsReceipt = computed(() => {
-    const code = text(receiving.value?.Code)
-    if (!code) return null
-    return goodsReceipts.items.value
-      .map(asRow)
-      .find((row) => text(row.POReceivingCode) === code && isActive(row)) || null
-  })
-
-  const procurement = computed(() => {
-    const code = text(receiving.value?.ProcurementCode)
-    if (!code) return null
-    return procurements.items.value.map(asRow).find((row) => text(row.Code) === code) || null
-  })
-
-  const confirmable = computed(() => canConfirm(receiving.value))
-  const grnReady = computed(() => canGenerateGrn(receiving.value))
-  const cancellable = computed(() => canCancel(receiving.value))
-  const editable = computed(() => isEditable(receiving.value))
-  const events = computed(() => workflowStamps(receiving.value))
-
+export function useReceivingView (props = {}) {
+  const resourceRecord = inject('resourceRecord')
+  if (!contexts.has(resourceRecord)) contexts.set(resourceRecord, receivingView(resourceRecord))
+  const ui = useAQLConfig()
   return {
-    receiving,
-    loading,
-    pending,
-    lines,
-    summary,
-    purchaseOrder,
-    goodsReceipt,
-    procurement,
-    confirmable,
-    grnReady,
-    cancellable,
-    editable,
-    events,
-    progressLabel,
-    progressColor,
-    progressIcon,
-    lineProgressLabel,
-    lineProgressColor,
-    lineProgressIcon,
-    formatStampDate
+    ...contexts.get(resourceRecord), ui,
+    rowDelay: index => ({ animationDelay: `${index * ui.rowStaggerMs}ms` }),
+    gutterClass: computed(() => `q-gutter-y-${props.gutter || ui.gutterFallback}`)
   }
 }

@@ -1,10 +1,10 @@
-// Resuming a draft: the order is already fixed, so both cards render on one view.
-export default {
-  sections: ['PageHeader'],
-  contents: ['ReceivingHeaderForm', 'InspectionGrid'],
+import {
+  mountReceivingForm, receivingWizard
+} from 'src/_ui/AQL/composables/Operation/POReceivings/useReceivingFormContext'
 
-  PropsPageHeader: {
-    title: 'Resume PO Receiving',
-    reload: false
-  }
+export default {
+  ...receivingWizard,
+  sections: ['PageHeader', 'EditLockBanner'],
+  PropsPageHeader: { title: 'Edit PO Receiving', reload: false },
+  ready: context => mountReceivingForm(context, true)
 }
