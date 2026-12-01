@@ -1,18 +1,11 @@
 <template>
   <div v-if="outletCode" :class="gutterClass">
-    <SectionDividerLabel label="PAYMENT METHOD" />
+    <SectionDividerLabel label="PAYMENT DETAILS" />
     <q-card flat bordered :class="ui.cardClass">
       <q-card-section :class="gutterClass">
-        <component
-          :is="SelectField"
-          v-model="mode"
-          :config="{ label: 'Payment mode', options: modes, clearable: false }"
-        />
-        <component
-          :is="TextareaField"
-          v-model="reference"
-          :config="{ label: 'Reference / memo (optional)' }"
-        />
+        <component :is="DateField" v-model="paymentDate" :config="{ label: 'Payment date', clearable: false, required: true }" />
+        <component :is="SelectField" v-model="mode" :config="{ label: 'Payment mode', options: modes, clearable: false }" />
+        <component :is="TextareaField" v-model="reference" :config="{ label: 'Reference / memo (optional)' }" />
       </q-card-section>
     </q-card>
   </div>
@@ -31,8 +24,10 @@ const node = 'OutletPayments'
 const { pageState, ui, modes } = useOutletPaymentAddContext()
 const gutterClass = computed(() => 'q-gutter-y-' + (attrs.gutter || 'sm'))
 const outletCode = pageState.useRecord('OutletCode', node)
+const paymentDate = pageState.useRecord('Date', node)
 const mode = pageState.useRecord('Mode', node)
 const reference = pageState.useRecord('Reference', node)
+const DateField = resolveFieldComponent('date', 'add')
 const SelectField = resolveFieldComponent('select', 'add')
 const TextareaField = resolveFieldComponent('textarea', 'add')
 </script>
