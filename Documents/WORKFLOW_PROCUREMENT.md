@@ -171,8 +171,8 @@ changes alone do not change live sheets or saved access rules.
 | `SupplierQuotations` | Captured supplier pricing responses | `Progress` (`RECEIVED`, `VERIFIED`, `SELECTED`, `PO_GENERATED`, `CLOSED`, `REJECTED`, `CANCELLED`) |
 | `PurchaseOrders` | Orders for one supplier and currency. Each can link to several procurements and quotes. | `ProcurementCodes`, `SupplierQuotationCodes`, `Requirements`, `InternalNotes`, `Progress` |
 | `PurchaseOrderItems` | Ordered lines linked to their source quote items. | `SupplierQuotationItemCodes` (CSV), `SKU`, `SupplierItemCode`, `Quantity`, `Rate`, `TaxCode` |
-| `POReceivings` | Editable inspection layer before GRN finalization | `Progress` (`DRAFT`, `CONFIRMED`, `GRN_GENERATED`, `CANCELLED`) |
-| `POReceivingItems` | Inspection counts (received, damaged, rejected, short) | `ReceivedQty`, `DamagedQty`, `RejectedQty` |
+| `POReceivings` | Delivery inspection and item settlement for a purchase order | `Progress` (`DRAFT`, `CONFIRMED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`) |
+| `POReceivingItems` | Accepted or rejected quantities for each order line | `Quantity`, `Type`, `Resolution`, `Progress`, `Comment` |
 | `GoodsReceipts` | Finalized read-only Goods Receipt Notes (GRN) | `Status` (`Active`, `Inactive`) |
 | `GoodsReceiptItems` | Final accepted quantities posted to stock | `AcceptedQty` |
 | `StockMovements` | Transactional warehouse stock ledger | `ReferenceType` (`GRN`, `OutletRestock`, `DirectEntry`, `Adjustment`), `QtyChange` |
@@ -464,8 +464,15 @@ When a PO is cancelled:
   non-cancelled PO, supplier quote, or RFQ uses it.
 
 The RFQ cancel check uses the PO's `ProcurementCodes` and `SupplierQuotationCodes` CSV links.
-`SUPPLIER_CONFIRMED` is the handoff to receiving. The later receiving and goods receipt
-rebuild will move the order to `RECEIVED` when receipt is complete.
+Receiving can start on an active order at `APPROVED`, `SENT`, `ACKNOWLEDGED`, or
+`SUPPLIER_CONFIRMED`. Saving or confirming a receiving infers supplier confirmation
+for an order still at one of the first three steps. The order records who confirmed it,
+when, and which receiving prompted the change.
+
+Confirming a receiving moves the order to `RECEIVED` once the confirmed accepted quantity
+covers every active order line. A partial delivery leaves it at `SUPPLIER_CONFIRMED`.
+If a later cancellation drops a line below the ordered amount, the order goes back to
+`SUPPLIER_CONFIRMED` and clears its received date and user.
 
 #### Order index
 
@@ -495,13 +502,66 @@ coverage checks track `SELECTED` quotes and active open POs. They leave out `CLO
 All eight views turn off row actions. See [Purchase Orders seed settings](UI_LIST_VIEWS_ITEMS.md#purchase-orders-seed-settings).
 
 ### 3.4 PO Receiving & Quality Inspection (`POReceivings`)
-1. **Receiving Initiation**: Users open `/operation/po-receivings/_add` and select an active Purchase Order.
-2. **Inspection Entry**: Staff inspect incoming cartons, recording `ReceivedQty`, `DamagedQty`, and `RejectedQty` in `POReceivingItems`.
-3. **Draft Resumption**: Active drafts can be saved (`compositeSave`) and resumed across shifts.
-4. **Confirmation**: Executing the `Confirm` action validates counts and sets receiving progress to `CONFIRMED`.
+
+Open Add and select the purchase order. The order supplies the supplier, warehouse,
+and linked procurements. The receiving date starts at today. You can add a supplier
+reference and remarks. On Edit, the order stays fixed. Only active drafts can be edited.
+
+You can log several deliveries for one order. On Add, Step 2 fills **Accepted**
+with the remaining quantity for each order line. The order balance is the ordered
+quantity minus the accepted quantity on active, non-cancelled receivings. On Edit,
+the balance leaves out the draft you are working on.
+
+The caption under each SKU label updates as you change **Accepted**. It shows
+**Remaining**, or **Excess** if you accept more than the balance. Accepted items go
+to stock. **+ Add Rejection** stays visible on each line so you can add more rows.
+Enter a quantity and reason for each rejection. Choose **Return**, **Dispose**, or
+**No Action**. Save at least one positive quantity. Lines with no entry stay off
+the saved inspection.
+
+Review the items before saving. Users with Confirm access can leave **Mark as
+Confirmed** on. They can also confirm a saved draft from its view. Confirmation
+records the user, time, and any comment. Rejected items marked **No Action** finish
+at confirmation. If all lines finish then, the receiving also finishes. Other
+confirmed receivings are ready for item settlement.
+
+Saving or confirming moves linked procurements from `PO_ISSUED` to
+`GOODS_RECEIVING`. A draft or confirmed receiving can be cancelled with a reason.
+Any item that has started or finished settlement blocks cancellation.
+Cancelling marks the active items cancelled. If no other active,
+non-cancelled receiving uses a linked procurement, it goes back to `PO_ISSUED`.
+
+#### Settle receiving items
+
+Open **Settle Receiving Items** from the menu and pick a receiving, or use **Settle
+Items** from the receiving view. The view action opens the same page with that
+receiving selected. It lists the active items in one list.
+
+The first tick locks the list to that item's type, resolution, and progress.
+Clear the ticks to choose a new set. Finished items and items with no permitted
+action stay read-only. When only one action applies, the page chooses it for you.
+You can add a settlement comment before applying the action.
+
+| Item action | Available for | Result |
+|---|---|---|
+| Mark GRN Generated | Accepted, Stock, Pending | In Progress |
+| Mark Stocked | Accepted, Stock, Pending or In Progress | Completed |
+| Mark Returned | Rejected, Return, Pending | Completed |
+| Mark Disposed | Rejected, Dispose, Pending | Completed |
+
+Settlement records the new state, time, user, and any settlement comment on each
+selected line. The original inspection comment is kept. The same batch updates
+the receiving to **In Progress** when work has started, or **Completed** when all
+active lines are complete. The page clears the ticks and stays on the receiving.
+
+The receiving index shows incoming deliveries, inspections and settlements that
+need work, and progress counts. Its tabs are **Open Receivings**, **Drafts**,
+**Pending Settlement**, **Done**, **Pending PO Items**, **Awaiting GRN**,
+**Awaiting Stock**, and **Pending Returns**. **Pending Settlement** opens the
+settlement page. The last four tabs show read-only item rows.
 
 ### 3.5 Goods Receipt Note Generation (`GoodsReceipts`)
-1. **GRN Finalization**: Executing `GenerateGRN` AdditionalAction creates an immutable `GoodsReceipts` record and copies accepted quantities into `GoodsReceiptItems`.
+1. **Receiving handoff**: Confirmed or in-progress receivings can supply accepted stock items for a goods receipt. **Mark GRN Generated** on the settlement page records item progress.
 2. **Procurement State Transition**: The current GRN path moves the linked procurement to `GRN_GENERATED`.
 3. **Invalidation Protection**: Inactivating a GRN (`Status = Inactive`) rolls the receiving record back to `CONFIRMED` and returns procurement status to `GOODS_RECEIVING`.
 

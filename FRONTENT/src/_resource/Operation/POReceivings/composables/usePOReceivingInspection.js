@@ -1,179 +1,140 @@
+import { isMatch } from 'date-fns'
+import { normalizeNumber } from 'src/_resource/Operation/PurchaseOrders/composables/usePurchaseOrderTotals'
+import { canReceive } from 'src/_resource/Operation/PurchaseOrders/composables/usePurchaseOrderProgress'
 import {
-  LINE_CLEAN,
-  LINE_SHORT,
-  LINE_EXCESS,
-  LINE_DAMAGED,
-  LINE_REJECTED,
-  LINE_PENDING
+  ACCEPTED, REJECTED, STOCK, RETURN, NONE, REJECTION_RESOLUTIONS,
+  DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED, PENDING, isActiveRow, progressOf
 } from './usePOReceivingProgress'
 
-const text = (value) => String(value ?? '').trim()
-const asRow = (value) => (value && typeof value === 'object' ? value : {})
+const EMPTY_BALANCE = { accepted: 0, rejected: 0, confirmedAccepted: 0 }
+const rowKey = row => row?.key || row?.Code || row?.PurchaseOrderItemCode
+const text = value => String(value ?? '').trim()
 
-export function normalizeNumber (value) {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : 0
-}
+export const acceptedQty = row => row?.Type === ACCEPTED ? normalizeNumber(row?.Quantity) : 0
 
-// Accepted, short and excess are derived at read time — the sheet stores none of them.
-export function acceptedQty (item = {}) {
-  const row = asRow(item)
-  return Math.max(normalizeNumber(row.ReceivedQty) - normalizeNumber(row.DamagedQty) - normalizeNumber(row.RejectedQty), 0)
-}
-
-export function shortQty (item = {}) {
-  const row = asRow(item)
-  return Math.max(normalizeNumber(row.ExpectedQty) - normalizeNumber(row.ReceivedQty), 0)
-}
-
-export function excessQty (item = {}) {
-  const row = asRow(item)
-  return Math.max(normalizeNumber(row.ReceivedQty) - normalizeNumber(row.ExpectedQty), 0)
-}
-
-// The settled cases are tested first: a rejected line must never read as merely short.
-export function lineOutcome (item = {}) {
-  const row = asRow(item)
-  if (normalizeNumber(row.RejectedQty) > 0) return LINE_REJECTED
-  if (normalizeNumber(row.DamagedQty) > 0) return LINE_DAMAGED
-  if (normalizeNumber(row.ReceivedQty) <= 0) return LINE_PENDING
-  if (excessQty(row) > 0) return LINE_EXCESS
-  if (shortQty(row) > 0) return LINE_SHORT
-  return LINE_CLEAN
-}
-
-export function decorateItem (item = {}) {
-  const row = asRow(item)
-  row.AcceptedQty = acceptedQty(row)
-  row.ShortQty = shortQty(row)
-  row.ExcessQty = excessQty(row)
-  row.Outcome = lineOutcome(row)
-  return row
-}
-
-export function summarizeItems (items = []) {
-  return (Array.isArray(items) ? items : []).map(asRow).reduce((acc, row) => {
-    acc.expected += normalizeNumber(row.ExpectedQty)
-    acc.received += normalizeNumber(row.ReceivedQty)
-    acc.accepted += acceptedQty(row)
-    acc.damaged += normalizeNumber(row.DamagedQty)
-    acc.rejected += normalizeNumber(row.RejectedQty)
-    acc.short += shortQty(row)
-    acc.excess += excessQty(row)
-    acc.lines += 1
-    return acc
-  }, { expected: 0, received: 0, accepted: 0, damaged: 0, rejected: 0, short: 0, excess: 0, lines: 0 })
-}
-
-export function acceptedItems (items = []) {
-  return (Array.isArray(items) ? items : [])
-    .map(asRow)
-    .filter((row) => acceptedQty(row) > 0)
-}
-
-export function acceptedItemCount (items = []) {
-  return acceptedItems(items).length
-}
-
-// One line per purchase order line, with saved rows and typed counts merged over it.
-// The form cards and the sticky bar both read this, so the two cannot drift.
-export function mergeInspectionLines ({ orderLines = [], savedByOrderItem = new Map(), counts = {} } = {}) {
-  return (Array.isArray(orderLines) ? orderLines : []).map(asRow).map((order) => {
-    const key = text(order.Code)
-    const saved = asRow(savedByOrderItem.get ? savedByOrderItem.get(key) : savedByOrderItem[key])
-    const typed = asRow(counts[key])
-    const line = {
-      key,
-      Code: text(saved.Code),
-      PurchaseOrderItemCode: key,
-      SKU: text(order.SKU) || text(saved.SKU),
-      UOM: text(order.UOM),
-      ExpectedQty: normalizeNumber(saved.ExpectedQty ?? order.OrderedQuantity ?? order.Quantity),
-      ReceivedQty: typed.ReceivedQty == null ? normalizeNumber(saved.ReceivedQty) : normalizeNumber(typed.ReceivedQty),
-      DamagedQty: typed.DamagedQty == null ? normalizeNumber(saved.DamagedQty) : normalizeNumber(typed.DamagedQty),
-      RejectedQty: typed.RejectedQty == null ? normalizeNumber(saved.RejectedQty) : normalizeNumber(typed.RejectedQty),
-      RejectedReason: typed.RejectedReason == null ? text(saved.RejectedReason) : text(typed.RejectedReason),
-      Remarks: typed.Remarks == null ? text(saved.Remarks) : text(typed.Remarks),
-      Status: 'Active'
+export function buildInspectionLedger (receivings, itemsOf) {
+  const all = new Map()
+  const byReceiving = new Map()
+  for (const receiving of receivings) {
+    const own = new Map()
+    const confirmed = [CONFIRMED, IN_PROGRESS, COMPLETED].includes(progressOf(receiving))
+    byReceiving.set(receiving.Code, own)
+    for (const item of itemsOf(receiving.Code)) {
+      const code = item.PurchaseOrderItemCode
+      if (!code || progressOf(item) === CANCELLED) continue
+      const accepted = acceptedQty(item)
+      const rejected = item.Type === REJECTED ? normalizeNumber(item.Quantity) : 0
+      for (const index of [all, own]) {
+        if (!index.has(code)) index.set(code, { ...EMPTY_BALANCE })
+        const total = index.get(code)
+        total.accepted += accepted
+        total.rejected += rejected
+        if (confirmed) total.confirmedAccepted += accepted
+      }
     }
-    return decorateItem(line)
-  })
-}
-
-export function validateInspection (header = {}, items = []) {
-  const record = asRow(header)
-  const errors = []
-  if (!text(record.PurchaseOrderCode)) errors.push('Select a purchase order.')
-  if (!text(record.InspectionDate)) errors.push('An inspection date is required.')
-  if (!text(record.InspectedUserName)) errors.push('Name the person who inspected the goods.')
-
-  const rows = (Array.isArray(items) ? items : []).map(asRow)
-  if (!rows.length) errors.push('Add at least one receiving line.')
-
-  rows.forEach((row, index) => {
-    const line = index + 1
-    const received = normalizeNumber(row.ReceivedQty)
-    const damaged = normalizeNumber(row.DamagedQty)
-    const rejected = normalizeNumber(row.RejectedQty)
-    if (!text(row.PurchaseOrderItemCode)) errors.push(`Row ${line}: the purchase order line link is missing.`)
-    if (!text(row.SKU)) errors.push(`Row ${line}: SKU is required.`)
-    for (const key of ['ExpectedQty', 'ReceivedQty', 'DamagedQty', 'RejectedQty']) {
-      if (normalizeNumber(row[key]) < 0) errors.push(`Row ${line}: ${key} cannot be negative.`)
-    }
-    if (received < damaged + rejected) {
-      errors.push(`Row ${line}: received quantity must cover damaged plus rejected.`)
-    }
-    if (rejected > 0 && !text(row.RejectedReason)) {
-      errors.push(`Row ${line}: a rejection reason is required.`)
-    }
-  })
-
-  return { valid: errors.length === 0, errors }
-}
-
-// A stable fingerprint of the inspection, so a resumed draft can tell whether anything
-// actually changed before it writes.
-export function inspectionSnapshot (header = {}, items = []) {
-  const record = asRow(header)
-  return JSON.stringify({
-    header: {
-      Code: text(record.Code),
-      ProcurementCode: text(record.ProcurementCode),
-      PurchaseOrderCode: text(record.PurchaseOrderCode),
-      InspectionDate: text(record.InspectionDate),
-      InspectedUserName: text(record.InspectedUserName),
-      Progress: text(record.Progress) || 'DRAFT',
-      Remarks: text(record.Remarks),
-      Status: text(record.Status) || 'Active'
-    },
-    items: (Array.isArray(items) ? items : []).map(asRow).map((row) => ({
-      Code: text(row.Code),
-      PurchaseOrderItemCode: text(row.PurchaseOrderItemCode),
-      SKU: text(row.SKU),
-      ExpectedQty: normalizeNumber(row.ExpectedQty),
-      ReceivedQty: normalizeNumber(row.ReceivedQty),
-      DamagedQty: normalizeNumber(row.DamagedQty),
-      RejectedQty: normalizeNumber(row.RejectedQty),
-      RejectedReason: text(row.RejectedReason),
-      Remarks: text(row.Remarks),
-      Status: text(row.Status) || 'Active'
-    })).sort((a, b) => (a.PurchaseOrderItemCode || a.Code).localeCompare(b.PurchaseOrderItemCode || b.Code))
-  })
-}
-
-export function usePOReceivingInspection () {
-  return {
-    normalizeNumber,
-    acceptedQty,
-    shortQty,
-    excessQty,
-    lineOutcome,
-    decorateItem,
-    summarizeItems,
-    acceptedItems,
-    acceptedItemCount,
-    mergeInspectionLines,
-    validateInspection,
-    inspectionSnapshot
   }
+  return { all, byReceiving }
 }
+
+export function balanceForOrderItem (item, ledger, exceptCode = '') {
+  const total = ledger.all.get(item.Code) || EMPTY_BALANCE
+  const except = ledger.byReceiving.get(exceptCode)?.get(item.Code) || EMPTY_BALANCE
+  const ordered = normalizeNumber(item.Quantity)
+  const priorAccepted = total.accepted - except.accepted
+  const priorRejected = total.rejected - except.rejected
+  return { ordered, priorAccepted, priorRejected, remaining: ordered - priorAccepted,
+    confirmedAccepted: total.confirmedAccepted - except.confirmedAccepted }
+}
+
+export function balanceCaption ({ ordered, priorAccepted, priorRejected, remaining }) {
+  return [
+    `Ordered ${ordered}`, `Accepted ${priorAccepted}`, priorRejected > 0 && `Rejected ${priorRejected}`, `Remaining ${remaining}`
+  ].filter(Boolean).join(' · ')
+}
+
+export function computeReceivingProgress (items, currentProgress) {
+  if ([DRAFT, CANCELLED].includes(currentProgress)) return currentProgress
+  const active = items.filter(isActiveRow)
+  if (active.length > 0 && active.every(item => progressOf(item) === COMPLETED)) return COMPLETED
+  return active.some(item => [IN_PROGRESS, COMPLETED].includes(progressOf(item))) ? IN_PROGRESS : CONFIRMED
+}
+
+export function confirmedReceivingProgress (items) {
+  return computeReceivingProgress(items, CONFIRMED) === COMPLETED ? COMPLETED : CONFIRMED
+}
+
+export function receivingItemSummary (items) {
+  let accepted = 0
+  let rejected = 0
+  let settled = 0
+  for (const row of items) {
+    accepted += acceptedQty(row)
+    if (row.Type === REJECTED) rejected += normalizeNumber(row.Quantity)
+    if (progressOf(row) === COMPLETED) settled++
+  }
+  return { count: items.length, accepted, rejected, settled }
+}
+
+export const newRejection = (poItemCode, key) => ({
+  key, PurchaseOrderItemCode: poItemCode, Type: REJECTED, Resolution: RETURN, Quantity: '', Comment: ''
+})
+
+export function seedInspectionEntries (orderItems, savedItems = [], defaultQty) {
+  const accepted = new Map()
+  const remaining = []
+  const activeCodes = new Set(orderItems.map(line => line.Code))
+  const getDefaultQty = savedItems.length ? null : defaultQty
+  for (const row of savedItems) {
+    const entry = {
+      key: row.Code, Code: row.Code, PurchaseOrderItemCode: row.PurchaseOrderItemCode,
+      Type: row.Type, Resolution: row.Resolution, Quantity: row.Quantity, Comment: row.Type === ACCEPTED ? '' : row.Comment
+    }
+    if (row.Type === ACCEPTED && !accepted.has(row.PurchaseOrderItemCode)) accepted.set(row.PurchaseOrderItemCode, entry)
+    else remaining.push(entry)
+  }
+  return [
+    ...orderItems.map(row => accepted.get(row.Code) || {
+      key: `accepted:${row.Code}`, PurchaseOrderItemCode: row.Code, Type: ACCEPTED, Resolution: STOCK,
+      Quantity: getDefaultQty ? Math.max(0, getDefaultQty(row)) : '', Comment: ''
+    }),
+    ...remaining,
+    ...[...accepted.values()].filter(row => !activeCodes.has(row.PurchaseOrderItemCode))
+  ]
+}
+
+export function receivingDraftErrors (record, entries, order, orderItems, step = 3) {
+  const header = {}
+  if (!canReceive(order)) header.PurchaseOrderCode = 'Select an active purchase order open for receiving.'
+  if (!isMatch(text(record?.Date), 'yyyy-MM-dd')) header.Date = 'Enter a valid receiving date.'
+  const errors = new Map()
+  let first = Object.values(header)[0] || ''
+  if (step === 1) return { header, errors, message: first }
+  const lineCodes = new Set(orderItems.map(row => row.Code))
+  const accepted = new Set()
+  let count = 0
+  for (const row of entries) {
+    const quantity = Number(row.Quantity)
+    if (row.Type === ACCEPTED && quantity === 0 && !text(row.Comment)) continue
+    const fields = {}
+    if (!lineCodes.has(row.PurchaseOrderItemCode)) fields.Quantity = 'This purchase order line is no longer active.'
+    else if (!Number.isFinite(quantity) || quantity <= 0) fields.Quantity = 'Enter a quantity greater than zero.'
+    else count++
+    if (row.Type === ACCEPTED) {
+      if (accepted.has(row.PurchaseOrderItemCode)) fields.Quantity = 'Use one accepted row for each purchase order item.'
+      if (row.Resolution !== STOCK) fields.Resolution = 'Accepted items must go to stock.'
+      accepted.add(row.PurchaseOrderItemCode)
+    } else if (row.Type === REJECTED) {
+      if (!REJECTION_RESOLUTIONS.includes(row.Resolution)) fields.Resolution = 'Select a resolution.'
+      if (!text(row.Comment)) fields.Comment = 'Enter the reason for this rejection.'
+    } else fields.Quantity = 'Choose an accepted or rejected item.'
+    if (Object.keys(fields).length) {
+      errors.set(rowKey(row), fields)
+      first ||= Object.values(fields)[0]
+    }
+  }
+  return { header, errors, message: first || (!count ? 'Enter at least one delivered item.' : '') }
+}
+
+export const isEnteredItem = row => normalizeNumber(row?.Quantity) > 0
+
+export const completesOnConfirm = row => row.Type === REJECTED && row.Resolution === NONE && progressOf(row) === PENDING
