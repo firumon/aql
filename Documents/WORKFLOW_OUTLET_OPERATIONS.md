@@ -32,8 +32,8 @@ graph TD
 |---|---|---|
 | `Outlets` | Retail store master records (location, terms, assigned visit days) | `Status` (`Active`, `Inactive`) |
 | `OutletVisits` | Field check-in logs and visual stock audits | `Status` (`Draft`, `Completed`, `Cancelled`) |
-| `OutletRestocks` | Refill request headers | `Progress` (`Draft`, `Pending Approval`, `Approved`, `Allocated`, `Completed`, `Cancelled`) |
-| `OutletRestockItems` | Line items for refill requests with storage allocation | `Progress` (`Draft`, `Allocated`, `In Transit`, `Delivered`, `Cancelled`) |
+| `OutletRestocks` | Refill request headers | `Progress` (`DRAFT`, `PENDING_APPROVAL`, `REVISION_REQUIRED`, `APPROVED`, `PARTIALLY_DELIVERED`, `DELIVERED`, `REJECTED`, `CANCELLED`) |
+| `OutletRestockItems` | Line items for refill requests with storage allocation | `Progress` (`PENDING`, `ALLOCATED`, `DELIVERED`, `CANCELLED`) |
 | `OutletDeliveries` | Multi-outlet driver delivery dispatch headers | `Progress` (`DRAFT`, `IN_TRANSIT`, `COMPLETED`, `CANCELLED`) |
 | `OutletStorages` | Derived live SKU stock balances per outlet (`OutletCode + SKU`) | `Quantity` (integer balance) |
 | `OutletMovements` | Ledger of stock additions/deductions at the outlet | `ReferenceType` (`RestockDelivery`, `Consumption`, `Adjustment`) |
@@ -76,6 +76,14 @@ Pending Completion shows approved and partly delivered requests in one list, wit
 2. **Approval**: Operations manager reviews requested quantities against outlet sales velocity and credit status.
 3. **Stock Allocation**: Operations assigns specific warehouse storage bins (`WarehouseCode`, `StorageName`) for each SKU in `OutletRestockItems`.
 4. **Stock Reservation**: Warehouse inventory is reserved through negative `StockMovements` (`ReferenceType = OutletRestock`), preventing double-allocation.
+
+#### Force Cancel a delivered restock
+
+Open an active, delivered restock and choose **Cancel** on its View page. A popup checks the live outlet stock and shows how many units it will take back for each SKU. It shows the SKU name when it has one. Otherwise, it shows the SKU code. If the same SKU came from more than one warehouse bin, the popup adds those units together. If any SKU is short, you cannot confirm.
+
+Enter a cancellation reason and choose **Force Cancel**. This takes the units off the outlet shelf and adds them back to their original warehouse bins. It marks the restock and its active delivered lines as `CANCELLED`. It skips lines that were already cancelled. The popup closes after the save and the View page shows the new state.
+
+You need **Force Cancel** access on restocks, **Update** access on restock items, and **Create** access on both outlet and warehouse stock movements. Use **Cancel Restock Request** to cancel the open part of a restock before it is fully delivered.
 
 ### 3.4 Multi-Outlet Deliveries (`OutletDeliveries`)
 1. **Delivery Header Creation**: Logistics coordinator creates an `OutletDeliveries` header (`Progress = DRAFT`) and selects eligible, allocated `OutletRestockItems` (stored as CSV in `OutletDeliveries.OutletRestockItemCodes`).
