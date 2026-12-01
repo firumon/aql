@@ -1469,36 +1469,68 @@ function initAppResourcesCodeConfig() {
         CodeSequenceLength: 5,
         LastDataUpdatedAt: 0,
         Audit: 'TRUE',
-        RequiredHeaders: 'ProcurementCode,PurchaseOrderCode,InspectionDate,InspectedUserName,Progress,Status',
+        RequiredHeaders: 'ProcurementCodes,PurchaseOrderCode,SupplierCode,WarehouseCode,Date,Username',
         UniqueHeaders: '',
         UniqueCompositeHeaders: '',
         DefaultValues: '{"Status":"Active","Progress":"DRAFT"}',
-        AccessRegionSource: '{"subject":[{"column":"PurchaseOrderCode","resource":"PurchaseOrders","empty":"next","fail":"user"},{"user":true}]}',
+        AccessRegionSource: JSON.stringify({
+            subject: [
+              { column: 'WarehouseCode', resource: 'Warehouses', empty: 'next', fail: 'PurchaseOrderCode' },
+              { column: 'PurchaseOrderCode', resource: 'PurchaseOrders', empty: 'next', fail: 'user' },
+              { user: true }
+            ]
+        }),
         OwnerUserField: 'CreatedBy',
         AdditionalActions: JSON.stringify([
-            {"action":"Confirm","label":"Confirm","icon":"task_alt","color":"positive","kind":"mutate","confirm":false,"column":"Progress","columnValue":"CONFIRMED","columnValueOptions":[],"fields":[{"name":"Comment","label":"Confirmation Comment","type":"textarea","required":false}],"visibleWhen":{"column":"Progress","op":"eq","value":"DRAFT"}},
-            {"action":"GenerateGRN","label":"Generate GRN","icon":"receipt_long","color":"primary","kind":"navigate","confirm":false,"navigate":{"target":"record","pageSlug":"generate-grn"},"column":"Progress","columnValue":"GRN_GENERATED","columnValueOptions":[],"fields":[{"name":"Comment","label":"GRN Generation Comment","type":"textarea","required":false}],"targets":[{"resource":"GoodsReceipts","mode":"create","key":"goodsReceipt","label":"Goods Receipt","fields":[{"name":"ProcurementCode","from":"$record.ProcurementCode"},{"name":"PurchaseOrderCode","from":"$record.PurchaseOrderCode"},{"name":"POReceivingCode","from":"$record.Code"},{"name":"Date","value":"$today"},{"name":"Status","value":"Active"}]}],"visibleWhen":{"column":"Progress","op":"eq","value":"CONFIRMED"}},
-            {"action":"Cancel","label":"Cancel","icon":"cancel","color":"negative","kind":"navigate","confirm":false,"column":"Progress","columnValue":"CANCELLED","columnValueOptions":[],"fields":[{"name":"Comment","label":"Cancellation Comment","type":"textarea","required":true}],"navigate":{"target":"record","pageSlug":"cancel-receiving"},"visibleWhen":{"column":"Progress","op":"in","value":["DRAFT","CONFIRMED","GRN_GENERATED"]}}
+            {
+              action: 'Confirm', label: 'Confirm', icon: 'task_alt', color: 'positive',
+              subtitle: '{$supplier.Name} • {Code}', kind: 'mutate', confirm: false,
+              column: 'Progress', columnValue: 'CONFIRMED', columnValueOptions: [],
+              fields: [{ name: 'Comment', label: 'Confirmation Comment', type: 'textarea', required: false }],
+              visibleWhen: { column: 'Progress', op: 'eq', value: 'DRAFT' }
+            },
+            {
+              action: 'SettleItems', label: 'Settle Items', icon: 'fact_check', color: 'primary',
+              subtitle: '{$supplier.Name} • {Code}', kind: 'navigate', confirm: false,
+              navigate: { target: 'action', pageSlug: 'settle-items' },
+              visibleWhen: { column: 'Progress', op: 'in', value: ['CONFIRMED', 'IN_PROGRESS'] }
+            },
+            {
+              action: 'Cancel', label: 'Cancel', icon: 'cancel', color: 'negative',
+              subtitle: '{$supplier.Name} • {Code}', kind: 'mutate', confirm: false,
+              column: 'Progress', columnValue: 'CANCELLED', columnValueOptions: [],
+              fields: [{ name: 'Comment', label: 'Cancellation Reason', type: 'textarea', required: true }],
+              visibleWhen: { column: 'Progress', op: 'in', value: ['DRAFT', 'CONFIRMED'] }
+            }
         ]),
         Menu: JSON.stringify([
-            {"group":["Purchase"],"order":7,"label":"PO Receiving","icon":"inventory_2","route":"/operation/po-receivings","pageTitle":"PO Receiving","pageDescription":"Inspect received purchase order quantities before GRN finalization","show":true,"menuAccess":{"require":"canWrite"}}
+            {"group":["Purchase"],"order":7,"label":"PO Receiving","icon":"inventory_2","route":"/operation/po-receivings","pageTitle":"PO Receiving","pageDescription":"Inspect received purchase order quantities before GRN finalization","show":true,"menuAccess":{"require":"canWrite"}},
+            {
+              group: ['Purchase'], order: 7.5, label: 'Settle Received Items', icon: 'fact_check',
+              route: '/operation/po-receivings/settle-items', pageTitle: 'Settle Received Items',
+              pageDescription: 'Mark accepted items as GRN generated or stocked, and settle rejected items',
+              show: true, menuAccess: { require: 'canSettleItems' }
+            }
         ]),
         UIFields: JSON.stringify([
-            { header: 'ProcurementCode', label: 'Procurement Code', type: 'text' },
+            { header: 'Code', label: 'Code', type: 'text' },
+            { header: 'ProcurementCodes', label: 'Procurement Codes', type: 'text' },
             { header: 'PurchaseOrderCode', label: 'Purchase Order Code', type: 'text' },
-            { header: 'InspectionDate', label: 'Inspection Date', type: 'date' },
-            { header: 'InspectedUserName', label: 'Inspected User Name', type: 'text' },
+            { header: 'SupplierCode', label: 'Supplier Code', type: 'text' },
+            { header: 'WarehouseCode', label: 'Warehouse Code', type: 'text' },
+            { header: 'Date', label: 'Date', type: 'date' },
+            { header: 'SupplierReference', label: 'Supplier Reference', type: 'text' },
+            { header: 'Username', label: 'User Name', type: 'text' },
+            { header: 'Remarks', label: 'Remarks', type: 'textarea' },
             { header: 'Progress', label: 'Progress', type: 'status' },
             { header: 'ProgressConfirmedAt', label: 'Confirmed At', type: 'datetime' },
             { header: 'ProgressConfirmedBy', label: 'Confirmed By', type: 'text' },
             { header: 'ProgressConfirmedComment', label: 'Confirmed Comment', type: 'textarea' },
+            { header: 'ProgressCompletedAt', label: 'Completed At', type: 'datetime' },
+            { header: 'ProgressCompletedBy', label: 'Completed By', type: 'text' },
             { header: 'ProgressCancelledAt', label: 'Cancelled At', type: 'datetime' },
             { header: 'ProgressCancelledBy', label: 'Cancelled By', type: 'text' },
             { header: 'ProgressCancelledComment', label: 'Cancelled Comment', type: 'textarea' },
-            { header: 'ProgressGRNGeneratedAt', label: 'GRN Generated At', type: 'datetime' },
-            { header: 'ProgressGRNGeneratedBy', label: 'GRN Generated By', type: 'text' },
-            { header: 'ProgressGRNGeneratedComment', label: 'GRN Generated Comment', type: 'textarea' },
-            { header: 'Remarks', label: 'Remarks', type: 'textarea' },
             { header: 'Status', label: 'Status', type: 'status' },
             { header: 'AccessRegion', label: 'Access Region', type: 'text' }
         ]),
@@ -1509,13 +1541,78 @@ function initAppResourcesCodeConfig() {
         Reports: '',
         CustomUIName: '',
         ListViews: JSON.stringify([
-            {"name":"Drafts","label":"In Progress","icon":"edit_note","color":"blue-grey","permission":"create","item":{"layout":"caption,label,caption","labels":["{Code}"],"captions":["{InspectionDate} | {InspectedUserName}","PO: {PurchaseOrderCode}"],"metaChip":"{Remarks}","chipColor":"blue-grey"}},
-            {"name":"Confirmed","label":"Awaiting GRN","icon":"task_alt","permission":"generateGRN","item":{"layout":"caption,label,caption","labels":["{Code}"],"captions":["{InspectionDate} | {InspectedUserName}","PO: {PurchaseOrderCode}"],"metaChip":"{Remarks}","chipColor":"positive"}},
-            {"name":"GrnGenerated","label":"GRN Generated","icon":"receipt_long","color":"positive","item":{"layout":"caption,label,caption","labels":["{Code}"],"captions":["{InspectionDate} | {InspectedUserName}","PO: {PurchaseOrderCode}"],"metaChip":"{Remarks}","chipColor":"primary"}},
-            {"name":"Cancelled","icon":"block","color":"negative","item":{"layout":"caption,label,caption","labels":["{Code}"],"captions":["{InspectionDate} | {InspectedUserName}","PO: {PurchaseOrderCode}"],"metaChip":"{Remarks}","chipColor":"negative"}}
+            {
+              name: 'OpenReceivings', label: 'Open Receivings', default: true, icon: 'inventory_2', actions: false,
+              item: {
+                layout: 'caption,label', labels: ['{$supplier.Name}'], captions: ['{Code} | {PurchaseOrderCode} | {displayDate}'],
+                metaLabel: '{displayProgressLabel}', metaCaption: '{displaySettledRatio}', metaColor: 'displayProgressColor'
+              }
+            },
+            {
+              name: 'Drafts', icon: 'edit_note', actions: false,
+              item: {
+                layout: 'caption,label', labels: ['{$supplier.Name}'], captions: ['{Code} | {PurchaseOrderCode} | {displayDate}'],
+                metaChip: '{displayItemCount}', chipColor: 'blue-grey', chipOutline: true
+              }
+            },
+            {
+              name: 'PendingSettlement', label: 'Pending Settlement', icon: 'fact_check', color: 'primary',
+              permission: 'settleItems', target: 'SettleItems', actions: false,
+              item: {
+                layout: 'caption,label', labels: ['{$supplier.Name}'], captions: ['{Code} | {PurchaseOrderCode} | {displayDate}'],
+                metaLabel: '{displayProgressLabel}', metaCaption: '{displaySettledRatio}', metaColor: 'displayProgressColor'
+              }
+            },
+            {
+              name: 'Done', color: 'grey-7', actions: false,
+              item: {
+                layout: 'caption,label,caption', labels: ['{$supplier.Name}'],
+                captions: ['{Code} | {PurchaseOrderCode} | {displayDate}', '{displaySettledBy} | {displaySettledDate}'],
+                metaLayout: 'label,caption', metaLabel: '{displayProgressLabel}', metaCaption: '{displaySettledComment}',
+                metaColor: { column: 'Progress', default: 'grey-7', map: { COMPLETED: 'positive', CANCELLED: 'negative' } }
+              }
+            },
+            {
+              name: 'PendingPOItems', label: 'Pending PO Items', permission: { PurchaseOrders: 'read' },
+              target: false, props: { clickable: false }, actions: false,
+              item: {
+                layout: 'caption,label,caption', labels: ['{displayItemName}'],
+                captions: ['{PurchaseOrderCode} | {$supplier.Name}', '{displayBalance}'],
+                metaLabel: '{displayRemainingQty}', metaCaption: '{displayReceiptState}', metaColor: 'displayReceiptStateColor'
+              }
+            },
+            {
+              name: 'AwaitingGRN', label: 'Awaiting GRN', target: false, props: { clickable: false }, actions: false,
+              item: {
+                layout: 'caption,label,caption', labels: ['{displayItemName}'],
+                captions: ['{POReceivingCode} | {PurchaseOrderCode}', '{$supplier.Name}'],
+                metaChip: '{displayQuantity}', chipColor: 'primary', chipOutline: true
+              }
+            },
+            {
+              name: 'AwaitingStock', label: 'Awaiting Stock', target: false, props: { clickable: false }, actions: false,
+              item: {
+                layout: 'caption,label,caption', labels: ['{displayItemName}'],
+                captions: ['{POReceivingCode} | {PurchaseOrderCode}', '{$warehouse.Name}'],
+                metaChip: '{displayQuantity}', chipColor: 'primary', chipOutline: true
+              }
+            },
+            {
+              name: 'PendingReturns', label: 'Pending Returns', target: false, props: { clickable: false }, actions: false,
+              item: {
+                layout: 'caption,label,caption', labels: ['{displayItemName}'],
+                captions: ['{POReceivingCode} | {PurchaseOrderCode} | {$supplier.Name}', '{Comment}'],
+                metaLabel: '{displayQuantity}', metaCaption: '{displayResolutionLabel}', metaColor: 'displayResolutionColor'
+              }
+            }
         ]),
+        Relations: JSON.stringify({
+            PurchaseOrderCode: CONFIG.OPERATION_SHEETS.PURCHASE_ORDERS,
+            SupplierCode: CONFIG.MASTER_SHEETS.SUPPLIERS,
+            WarehouseCode: CONFIG.MASTER_SHEETS.WAREHOUSES
+        }),
         Options: JSON.stringify({
-            Progress: ['DRAFT', 'CONFIRMED', 'GRN_GENERATED', 'CANCELLED']
+            Progress: ['DRAFT', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']
         })
     },
     {
@@ -1528,24 +1625,72 @@ function initAppResourcesCodeConfig() {
         CodeSequenceLength: 6,
         LastDataUpdatedAt: 0,
         Audit: 'TRUE',
-        RequiredHeaders: 'POReceivingCode,PurchaseOrderItemCode,SKU,Status',
+        RequiredHeaders: 'POReceivingCode,PurchaseOrderItemCode,SKU,Quantity,Type,Resolution',
         UniqueHeaders: '',
-        UniqueCompositeHeaders: 'POReceivingCode+PurchaseOrderItemCode',
-        DefaultValues: '{"Status":"Active","ReceivedQty":0,"DamagedQty":0,"RejectedQty":0}',
+        UniqueCompositeHeaders: '',
+        DefaultValues: '{"Status":"Active","Quantity":0,"Progress":"PENDING"}',
         AccessRegionSource: '',
         OwnerUserField: 'CreatedBy',
-        AdditionalActions: '',
+        AdditionalActions: JSON.stringify([
+            {
+              action: 'MarkGRNGenerated', label: 'Mark GRN Generated', icon: 'receipt_long', color: 'primary',
+              kind: 'mutate', confirm: false, column: 'Progress', columnValue: 'IN_PROGRESS',
+              fields: [{ name: 'Comment', label: 'Comment', type: 'textarea', required: false }],
+              visibleWhen: [
+                { column: 'Type', op: 'eq', value: 'Accepted' },
+                { column: 'Resolution', op: 'eq', value: 'STOCK' },
+                { column: 'Progress', op: 'eq', value: 'PENDING' }
+              ]
+            },
+            {
+              action: 'MarkStocked', label: 'Mark Stocked', icon: 'inventory', color: 'positive',
+              kind: 'mutate', confirm: false, column: 'Progress', columnValue: 'COMPLETED',
+              fields: [{ name: 'Comment', label: 'Comment', type: 'textarea', required: false }],
+              visibleWhen: [
+                { column: 'Type', op: 'eq', value: 'Accepted' },
+                { column: 'Resolution', op: 'eq', value: 'STOCK' },
+                { column: 'Progress', op: 'in', value: ['PENDING', 'IN_PROGRESS'] }
+              ]
+            },
+            {
+              action: 'MarkReturned', label: 'Mark Returned', icon: 'assignment_return', color: 'orange',
+              kind: 'mutate', confirm: false, column: 'Progress', columnValue: 'COMPLETED',
+              fields: [{ name: 'Comment', label: 'Comment', type: 'textarea', required: false }],
+              visibleWhen: [
+                { column: 'Type', op: 'eq', value: 'Rejected' },
+                { column: 'Resolution', op: 'eq', value: 'RETURN' },
+                { column: 'Progress', op: 'eq', value: 'PENDING' }
+              ]
+            },
+            {
+              action: 'MarkDisposed', label: 'Mark Disposed', icon: 'delete_forever', color: 'negative',
+              kind: 'mutate', confirm: false, column: 'Progress', columnValue: 'COMPLETED',
+              fields: [{ name: 'Comment', label: 'Comment', type: 'textarea', required: false }],
+              visibleWhen: [
+                { column: 'Type', op: 'eq', value: 'Rejected' },
+                { column: 'Resolution', op: 'eq', value: 'DISPOSE' },
+                { column: 'Progress', op: 'eq', value: 'PENDING' }
+              ]
+            }
+        ]),
         Menu: JSON.stringify([]),
         UIFields: JSON.stringify([
+            { header: 'Code', label: 'Code', type: 'text' },
             { header: 'POReceivingCode', label: 'PO Receiving Code', type: 'text' },
             { header: 'PurchaseOrderItemCode', label: 'Purchase Order Item Code', type: 'text' },
             { header: 'SKU', label: 'SKU', type: 'text' },
-            { header: 'ExpectedQty', label: 'Expected Qty', type: 'number' },
-            { header: 'ReceivedQty', label: 'Received Qty', type: 'number' },
-            { header: 'DamagedQty', label: 'Damaged Qty', type: 'number' },
-            { header: 'RejectedQty', label: 'Rejected Qty', type: 'number' },
-            { header: 'RejectedReason', label: 'Rejected Reason', type: 'textarea' },
-            { header: 'Remarks', label: 'Remarks', type: 'textarea' },
+            { header: 'UOM', label: 'UOM', type: 'text' },
+            { header: 'Quantity', label: 'Quantity', type: 'number' },
+            { header: 'Type', label: 'Type', type: 'text' },
+            { header: 'Resolution', label: 'Resolution', type: 'text' },
+            { header: 'Progress', label: 'Progress', type: 'status' },
+            { header: 'Comment', label: 'Comment', type: 'textarea' },
+            { header: 'ProgressInProgressAt', label: 'In Progress At', type: 'datetime' },
+            { header: 'ProgressInProgressBy', label: 'In Progress By', type: 'text' },
+            { header: 'ProgressInProgressComment', label: 'In Progress Comment', type: 'textarea' },
+            { header: 'ProgressCompletedAt', label: 'Completed At', type: 'datetime' },
+            { header: 'ProgressCompletedBy', label: 'Completed By', type: 'text' },
+            { header: 'ProgressCompletedComment', label: 'Completed Comment', type: 'textarea' },
             { header: 'Status', label: 'Status', type: 'status' }
         ]),
         IncludeInAuthorizationPayload: 'TRUE',
@@ -1556,7 +1701,14 @@ function initAppResourcesCodeConfig() {
         CustomUIName: '',
         ListViews: '',
         Relations: JSON.stringify({
-            SKU: { resource: CONFIG.MASTER_SHEETS.SKUS, targetHeader: 'Code', labelHeader: '$product.Name' }
+            PurchaseOrderItemCode: CONFIG.OPERATION_SHEETS.PURCHASE_ORDER_ITEMS,
+            SKU: { resource: CONFIG.MASTER_SHEETS.SKUS, targetHeader: 'Code', labelHeader: '$product.Name' },
+            UOM: CONFIG.MASTER_SHEETS.UOMS
+        }),
+        Options: JSON.stringify({
+            Type: ['Accepted', 'Rejected'],
+            Resolution: ['STOCK', 'RETURN', 'DISPOSE', 'NONE'],
+            Progress: ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']
         })
     },
     {

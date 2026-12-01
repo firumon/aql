@@ -180,25 +180,29 @@ function setup_getOperationSchemas() {
         },
         {
             resourceName: CONFIG.OPERATION_SHEETS.PO_RECEIVINGS,
-            headers: ['Code', 'ProcurementCode', 'PurchaseOrderCode', 'InspectionDate', 'InspectedUserName', 'Progress',
-                       'ProgressConfirmedAt', 'ProgressConfirmedBy', 'ProgressConfirmedComment',
-                       'ProgressCancelledAt', 'ProgressCancelledBy', 'ProgressCancelledComment',
-                       'ProgressGRNGeneratedAt', 'ProgressGRNGeneratedBy', 'ProgressGRNGeneratedComment',
-                       'Remarks', 'Status', 'AccessRegion'].concat(commonAuditColumns),
+            headers: ['Code', 'ProcurementCodes', 'PurchaseOrderCode', 'SupplierCode', 'WarehouseCode', 'Date',
+                      'SupplierReference', 'Username', 'Remarks', 'Progress', 'ProgressConfirmedAt', 'ProgressConfirmedBy',
+                      'ProgressConfirmedComment', 'ProgressCompletedAt', 'ProgressCompletedBy', 'ProgressCancelledAt',
+                      'ProgressCancelledBy', 'ProgressCancelledComment', 'Status', 'AccessRegion'].concat(commonAuditColumns),
             statusDefault: 'Active',
             defaults: { Status: 'Active', Progress: 'DRAFT' },
-            columnWidths: { Code: 150, ProcurementCode: 150, PurchaseOrderCode: 150, InspectionDate: 130, InspectedUserName: 180, Progress: 150,
-                            ProgressConfirmedAt: 160, ProgressConfirmedBy: 150, ProgressConfirmedComment: 220,
-                            ProgressCancelledAt: 160, ProgressCancelledBy: 150, ProgressCancelledComment: 220,
-                            ProgressGRNGeneratedAt: 170, ProgressGRNGeneratedBy: 160, ProgressGRNGeneratedComment: 230,
-                            Remarks: 240, Status: 100, AccessRegion: 130 }
+            columnWidths: { Code: 150, ProcurementCodes: 180, PurchaseOrderCode: 150, SupplierCode: 150, WarehouseCode: 150, Date: 130,
+                            SupplierReference: 180, Username: 150, Remarks: 240, Progress: 150, ProgressConfirmedAt: 160,
+                            ProgressConfirmedBy: 150, ProgressConfirmedComment: 220, ProgressCompletedAt: 160, ProgressCompletedBy: 150,
+                            ProgressCancelledAt: 160, ProgressCancelledBy: 150, ProgressCancelledComment: 220, Status: 100,
+                            AccessRegion: 130 }
         },
         {
             resourceName: CONFIG.OPERATION_SHEETS.PO_RECEIVING_ITEMS,
-            headers: ['Code', 'POReceivingCode', 'PurchaseOrderItemCode', 'SKU', 'ExpectedQty', 'ReceivedQty', 'DamagedQty', 'RejectedQty', 'RejectedReason', 'Remarks', 'Status'].concat(commonAuditColumns),
+            headers: ['Code', 'POReceivingCode', 'PurchaseOrderItemCode', 'SKU', 'UOM', 'Quantity', 'Type', 'Resolution',
+                      'Progress', 'Comment', 'ProgressInProgressAt', 'ProgressInProgressBy', 'ProgressInProgressComment',
+                      'ProgressCompletedAt', 'ProgressCompletedBy', 'ProgressCompletedComment', 'Status'].concat(commonAuditColumns),
             statusDefault: 'Active',
-            defaults: { Status: 'Active', ReceivedQty: 0, DamagedQty: 0, RejectedQty: 0 },
-            columnWidths: { Code: 150, POReceivingCode: 150, PurchaseOrderItemCode: 180, SKU: 150, ExpectedQty: 120, ReceivedQty: 120, DamagedQty: 120, RejectedQty: 120, RejectedReason: 220, Remarks: 220, Status: 100 }
+            defaults: { Status: 'Active', Quantity: 0, Progress: 'PENDING' },
+            columnWidths: { Code: 150, POReceivingCode: 150, PurchaseOrderItemCode: 180, SKU: 150, UOM: 100, Quantity: 120, Type: 120,
+                            Resolution: 130, Progress: 150, Comment: 240,
+                            ProgressInProgressAt: 160, ProgressInProgressBy: 150, ProgressInProgressComment: 220,
+                            ProgressCompletedAt: 160, ProgressCompletedBy: 150, ProgressCompletedComment: 220, Status: 100 }
         },
         {
             resourceName: CONFIG.OPERATION_SHEETS.GOODS_RECEIPTS,

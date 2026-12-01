@@ -61,9 +61,9 @@ Row filtering and sorting stay in each resource's existing `Data/useList.js`.
 
 ### Other purchase list seed settings
 
-Procurements and POReceivings also have `item` settings in `GAS/syncAppResources.gs`.
+Procurements also has `item` settings in `GAS/syncAppResources.gs`.
 They use existing source fields only. Code is the main label. The captions show their existing dates, users,
-linked document codes, suppliers, or receiving details. A single side value uses a chip.
+linked document codes, or suppliers. A single side value uses a chip.
 A progress label is shown only when the view can hold more than one progress value.
 Raw Progress maps supply colors where one view has several states.
 Filtering stays in each resource's `Data/useList.js`. Procurements uses the shared filter
@@ -122,6 +122,27 @@ Pending Approval and Ready to Send skip the progress label because each has one
 progress value. `UnorderedItems` and `QtyDiscrepancy` need read access to `SupplierQuotations`.
 Both set `"permission": { "SupplierQuotations": "read" }`, `target: false`, and `props: { clickable: false }`.
 The alert rows show the linked supplier name through `$supplier.Name`.
+
+### PO Receivings seed settings
+
+All eight views set `actions: false`. The receiving list source owns the row rules and sort order.
+`OpenReceivings`, `Drafts`, and `Done` open the receiving record. `PendingSettlement` opens the settlement page.
+These four views show the supplier name and
+`{Code} | {PurchaseOrderCode} | {displayDate}`.
+
+| View key | Rows and extra display |
+|---|---|
+| `OpenReceivings` | Default tab. Active `DRAFT`, `CONFIRMED`, and `IN_PROGRESS` receivings. Shows `displayProgressLabel` and `displaySettledRatio` (X/Y settled) in `displayProgressColor`. |
+| `Drafts` | Active `DRAFT` receivings. Shows `displayItemCount` in an outlined chip. |
+| `PendingSettlement` | Active `CONFIRMED` or `IN_PROGRESS` receivings with unsettled items. Shows `displayProgressLabel` and `displaySettledRatio` in `displayProgressColor`. Sets `permission: 'settleItems'` and `target: 'SettleItems'`. |
+| `Done` | Active `COMPLETED` and `CANCELLED` receivings, newest settled first. Shows `displaySettledBy` and `displaySettledDate`. The side shows `displayProgressLabel` over `displaySettledComment`. Completed is positive. Cancelled is negative. |
+| `PendingPOItems` | Active PO lines with a positive balance on active `APPROVED`, `SENT`, `ACKNOWLEDGED`, or `SUPPLIER_CONFIRMED` orders. Shows `displayItemName`, PO code, supplier, and `displayBalance` (ordered, accepted, and rejected when present). The side shows `displayRemainingQty` and `displayReceiptState` (Not Received, Partial, or Overdue) in `displayReceiptStateColor`. |
+| `AwaitingGRN` | Active accepted `PENDING` items on active `CONFIRMED` or `IN_PROGRESS` receivings. Shows `displayItemName`, receiving and PO codes, supplier, and `displayQuantity` in an outlined chip. |
+| `AwaitingStock` | Active accepted `IN_PROGRESS` items on active `CONFIRMED` or `IN_PROGRESS` receivings. Shows `displayItemName`, receiving and PO codes, warehouse, and `displayQuantity` in an outlined chip. |
+| `PendingReturns` | Active rejected `PENDING` items with `RETURN` or `DISPOSE` on active `CONFIRMED` or `IN_PROGRESS` receivings. Shows `displayItemName`, receiving and PO codes, supplier, and `Comment`. The side shows `displayQuantity` and `displayResolutionLabel` (Return or Dispose) in `displayResolutionColor`. |
+
+The four item tabs are read-only. Each sets `target: false` and `props: { clickable: false }`.
+`PendingPOItems` also sets `permission: { PurchaseOrders: 'read' }`.
 
 ### Progress shown by the list name
 

@@ -157,8 +157,42 @@ See [the purchase order workflow](WORKFLOW_PROCUREMENT.md#33-purchase-order-modu
 for order rules, notes, cancellations, and the receiving handoff.
 
 ## PO Receiving And Goods Receipts
-- **PO Receiving Header**: `POReceivings` stores `Code`, `ProcurementCode`, `PurchaseOrderCode`, inspection metadata, `Progress` (`DRAFT`, `CONFIRMED`, `GRN_GENERATED`, `CANCELLED`), action audit triplets for confirmation/cancellation/GRN generation, remarks, status, region, and audit columns.
-- **PO Receiving Items**: `POReceivingItems` stores `ExpectedQty`, `ReceivedQty`, `DamagedQty`, `RejectedQty`, and rejection notes. Accepted, short, and excess quantities are frontend-derived and not stored.
+- **PO Receiving Header**: `POReceivings` stores `Code`, `ProcurementCodes`, `PurchaseOrderCode`, `SupplierCode`,
+  `WarehouseCode`, `Date`, `SupplierReference`, `Username`, `Remarks`, `Progress`,
+  `ProgressConfirmedAt`, `ProgressConfirmedBy`, `ProgressConfirmedComment`, `ProgressCompletedAt`, `ProgressCompletedBy`,
+  `ProgressCancelledAt`, `ProgressCancelledBy`, `ProgressCancelledComment`, `Status`, and `AccessRegion`, followed by the five audit columns.
+  Required fields are `ProcurementCodes,PurchaseOrderCode,SupplierCode,WarehouseCode,Date,Username`.
+  `ProcurementCodes` holds the comma-separated codes from the PO. `SupplierReference` is optional.
+  Defaults are `Status: Active` and `Progress: DRAFT`. Progress options are `DRAFT`, `CONFIRMED`, `IN_PROGRESS`, `COMPLETED`, and `CANCELLED`.
+  Relations link to the purchase order, supplier, and warehouse.
+- **Access region**: The seed checks `WarehouseCode` in `Warehouses`, then `PurchaseOrderCode` in `PurchaseOrders`, then the user's region.
+- **Receiving actions**: All three action seeds use `confirm: false`. Confirm and Cancel use `kind: mutate`.
+  `Confirm` moves `DRAFT` to `CONFIRMED` and has an optional comment.
+  `SettleItems` opens the settlement page from `CONFIRMED` or `IN_PROGRESS`.
+  The Purchase menu has a Settle Received Items link at `/operation/po-receivings/settle-items`. It requires `canSettleItems`.
+  `Cancel` moves `DRAFT` or `CONFIRMED` to `CANCELLED` and needs a cancellation reason.
+- **PO Receiving Items**: `POReceivingItems` stores `Code`, `POReceivingCode`, `PurchaseOrderItemCode`, `SKU`, `UOM`,
+  `Quantity`, `Type`, `Resolution`, `Progress`, `Comment`,
+  `ProgressInProgressAt`, `ProgressInProgressBy`, `ProgressInProgressComment`,
+  `ProgressCompletedAt`, `ProgressCompletedBy`, `ProgressCompletedComment`, and `Status`, followed by the five audit columns.
+  Required fields are `POReceivingCode,PurchaseOrderItemCode,SKU,Quantity,Type,Resolution`.
+  Defaults are `Status: Active`, `Quantity: 0`, and `Progress: PENDING`.
+  Type options are `Accepted` and `Rejected`. Accepted rows use `STOCK`. Rejected rows use `RETURN`, `DISPOSE`, or `NONE`.
+  Progress options are `PENDING`, `IN_PROGRESS`, `COMPLETED`, and `CANCELLED`.
+  Relations link to the purchase order item, SKU (shown by product name), and UOM.
+  Both receiving resources have blank `UniqueHeaders` and `UniqueCompositeHeaders`. One PO item can have accepted and rejected rows.
+- **Item actions**: Each action takes an optional comment. The action comment goes in the progress stamp. The inspection comment stays in `Comment`.
+  - `MarkGRNGenerated` moves an accepted `STOCK` item from `PENDING` to `IN_PROGRESS`.
+  - `MarkStocked` moves an accepted `STOCK` item from `PENDING` or `IN_PROGRESS` to `COMPLETED`.
+  - `MarkReturned` moves a rejected `RETURN` item from `PENDING` to `COMPLETED`.
+  - `MarkDisposed` moves a rejected `DISPOSE` item from `PENDING` to `COMPLETED`.
+- **Receiving list views**: `OpenReceivings` (default), `Drafts`, and `Done` open receiving records.
+  `PendingPOItems`, `AwaitingGRN`, `AwaitingStock`, and `PendingReturns` show read-only item rows.
+  `PendingSettlement` opens the Settle Items page and requires `settleItems`.
+  `PendingPOItems` needs purchase order read access. All eight views hide row actions.
+  See [PO Receivings seed settings](UI_LIST_VIEWS_ITEMS.md#po-receivings-seed-settings).
+- **Existing APP.Resources rows**: Sync APP.Resources from Code protects `Menu`, `AccessRegionSource`, `ListViews`, and `Options`.
+  To apply these seed values to an existing row, update those cells separately.
 - **Goods Receipts**: `GoodsReceipts` stores finalized GRN headers linked to `ProcurementCode`, `PurchaseOrderCode`, and `POReceivingCode`; invalidation is represented by `Status = Inactive`.
 - **Goods Receipt Items**: `GoodsReceiptItems.Qty` stores accepted quantity only, derived as `max(ReceivedQty - DamagedQty - RejectedQty, 0)` at GRN generation.
 - **Procurement Progress**: saving a PO receiving draft can move `PO_ISSUED` to `GOODS_RECEIVING`; generating GRN moves procurement to `GRN_GENERATED`; invalidating a GRN rolls the receiving back to `CONFIRMED` and procurement to `GOODS_RECEIVING` unless procurement is already `COMPLETED`.
