@@ -1,6 +1,6 @@
 import { ref, computed, nextTick } from 'vue'
 import { useQuasar } from 'quasar'
-import { buildPurchaseRequisitionSkuInfo } from '../purchaseRequisitions/purchaseRequisitionSkuOptions.js'
+import { useSkuResource } from 'src/_resource/Master/SKUs/composables/useSkuResource'
 import { useAuthStore } from '../../../stores/auth.js'
 import { usePageRecord } from '../../resources/usePageRecord.js'
 import { useResourceIoStore } from 'src/stores/resourceIo'
@@ -93,7 +93,13 @@ export function usePOReceivingAddFlow() {
   })
   const linkedGrn = computed(() => goodsReceipts.items.value.find(row => row.POReceivingCode === form.value.Code && text(row.Status || 'Active') === 'Active') || null)
   const procurement = computed(() => procurements.items.value.find(row => row.Code === selectedPurchaseOrder.value?.ProcurementCode) || null)
-  const skuInfoByCode = computed(() => buildPurchaseRequisitionSkuInfo(skus.items.value, products.items.value))
+    const { skus: enrichedSkus } = useSkuResource()
+    const skuInfoByCode = computed(() => Object.fromEntries(
+      enrichedSkus.value.map((sku) => [sku.code, {
+        productName: sku.productName || sku.code,
+        variantsCsv: (sku.variantValues || []).filter(Boolean).join(' · ')
+      }])
+    ))
   const summary = computed(() => summarizeItems(items.value))
   const validation = computed(() => validateReceiving(form.value, items.value))
   const isDraft = computed(() => text(form.value.Progress || 'DRAFT') === 'DRAFT')
