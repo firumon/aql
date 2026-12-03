@@ -1,4 +1,4 @@
-import { textOrRef } from 'src/utils/appHelpers'
+import { isBatchRef, textOrRef } from 'src/utils/appHelpers'
 import { toDateTime24 } from 'src/utils/dateHelpers'
 
 export const RESOURCE_NAME = 'StockMovements'
@@ -7,7 +7,9 @@ export const DEFAULT_STORAGE = '_default'
 
 export const STOCK_REFERENCE = {
   RESTOCK: 'OutletRestock',
-  RETURN: 'OutletReturn'
+  RETURN: 'OutletReturn',
+  PURCHASE: 'Purchase',
+  PURCHASE_CANCEL: 'PurchaseCancel'
 }
 
 export const OUT_OF_WAREHOUSE = -1
@@ -40,7 +42,7 @@ export function stockMovementRow ({
     QtyChange: Math.abs(num(qty)) * (direction < 0 ? -1 : 1),
     ReferenceType: text(referenceType),
     ReferenceCode: textOrRef(referenceCode),
-    ...(includeReferenceItemCode || text(referenceItemCode) ? { ReferenceItemCode: text(referenceItemCode) } : {}),
+    ...(includeReferenceItemCode || isBatchRef(referenceItemCode) || text(referenceItemCode) ? { ReferenceItemCode: textOrRef(referenceItemCode) } : {}),
     ...(notes === undefined ? {} : { Notes: text(notes) }),
     MovementDate: text(movementDate) || today(),
     Status: 'Active'
