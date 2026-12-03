@@ -1789,6 +1789,242 @@ function initAppResourcesCodeConfig() {
         })
     },
     {
+        Name: CONFIG.OPERATION_SHEETS.PURCHASES,
+        Scope: 'operation',
+        ParentResource: '',
+        IsActive: 'TRUE',
+        SheetName: CONFIG.OPERATION_SHEETS.PURCHASES,
+        CodePrefix: 'PUR',
+        CodeSequenceLength: 5,
+        LastDataUpdatedAt: 0,
+        Audit: 'TRUE',
+        RequiredHeaders: 'Date,Currency,Username',
+        UniqueHeaders: '',
+        UniqueCompositeHeaders: '',
+        DefaultValues: JSON.stringify({
+            Status: 'Active', Progress: 'DRAFT',
+            Currency: 'AED', TaxInclusive: 'FALSE', SubtotalAmount: 0, DiscountAmount: 0, TotalTaxableAmount: 0,
+            TaxAmount: 0, TaxDetails: '[]', ExtraCharges: 0,
+            ExtraChargesBreakup: '{"freight":0,"commission":0,"handling":0,"other":0}',
+            RoundOffAmount: 0
+        }),
+        AccessRegionSource: JSON.stringify({
+            subject: [
+              { column: 'WarehouseCode', resource: CONFIG.MASTER_SHEETS.WAREHOUSES, empty: 'next', fail: 'SupplierCode' },
+              { column: 'SupplierCode', resource: CONFIG.MASTER_SHEETS.SUPPLIERS, empty: 'next', fail: 'user' },
+              { user: true }
+            ]
+        }),
+        OwnerUserField: 'CreatedBy',
+        AdditionalActions: JSON.stringify([
+            { action: 'Confirm', label: 'Confirm', icon: 'task_alt', color: 'positive', subtitle: '{Code}', kind: 'mutate', confirm: false, column: 'Progress', columnValue: 'CONFIRMED', fields: [{ name: 'Comment', label: 'Confirmation Comment', type: 'textarea', required: false }], visibleWhen: { column: 'Progress', op: 'eq', value: 'DRAFT' } },
+            { action: 'PostStock', label: 'Post Stock', icon: 'inventory', color: 'primary', subtitle: '{Code}', kind: 'navigate', confirm: false, navigate: { target: 'action', pageSlug: 'post-stock' }, visibleWhen: { column: 'Progress', op: 'eq', value: 'CONFIRMED' } },
+            { action: 'RecordPayment', label: 'Manage Payments', icon: 'payments', color: 'primary', subtitle: '{Code}', kind: 'navigate', confirm: false, navigate: { target: 'action', pageSlug: 'record-payment' }, visibleWhen: { column: 'Progress', op: 'in', value: ['CONFIRMED', 'COMPLETED'] } },
+            { action: 'Cancel', label: 'Cancel', icon: 'cancel', color: 'negative', subtitle: '{Code}', kind: 'mutate', confirm: false, column: 'Progress', columnValue: 'CANCELLED', fields: [{ name: 'Comment', label: 'Cancellation Reason', type: 'textarea', required: true }], visibleWhen: { column: 'Progress', op: 'eq', value: 'DRAFT' } },
+            { action: 'ForceCancel', label: 'Force Cancel', icon: 'block', color: 'negative', subtitle: '{Code}', kind: 'navigate', confirm: false, navigate: { target: 'action', pageSlug: 'force-cancel' }, visibleWhen: { column: 'Progress', op: 'in', value: ['CONFIRMED', 'COMPLETED'] } }
+        ]),
+        Menu: JSON.stringify([
+            { group: ['Purchase'], order: 12, label: 'Purchases', icon: 'shopping_bag', route: '/operation/purchases', pageTitle: 'Purchases', show: true },
+            { group: ['Purchase'], order: 13, label: 'Post Purchase Stock', icon: 'inventory', route: '/operation/purchases/post-stock', pageTitle: 'Post Purchase Stock', show: true, menuAccess: { require: 'canPostStock' } },
+            { group: ['Purchase'], order: 14, label: 'Record Purchase Payment', icon: 'payments', route: '/operation/purchases/record-payment', pageTitle: 'Record Purchase Payment', show: true, menuAccess: { require: 'canRecordPayment' } }
+        ]),
+        UIFields: JSON.stringify([
+            { header: 'Code', label: 'Code', type: 'text' },
+            { header: 'Date', label: 'Date', type: 'date' },
+            { header: 'SupplierCode', label: 'Supplier Code', type: 'text' },
+            { header: 'SupplierName', label: 'Supplier Name', type: 'text' },
+            { header: 'WarehouseCode', label: 'Warehouse Code', type: 'text' },
+            { header: 'SupplierInvoiceNo', label: 'Supplier Invoice No.', type: 'text' },
+            { header: 'Currency', label: 'Currency', type: 'text' },
+            { header: 'TaxInclusive', label: 'Tax Inclusive', type: 'dropdown', options: ['TRUE', 'FALSE'] },
+            { header: 'Username', label: 'User Name', type: 'text' },
+            { header: 'SubtotalAmount', label: 'Subtotal Amount', type: 'currency' },
+            { header: 'DiscountAmount', label: 'Discount Amount', type: 'currency' },
+            { header: 'TotalTaxableAmount', label: 'Total Taxable Amount', type: 'currency' },
+            { header: 'TaxAmount', label: 'Tax Amount', type: 'currency' },
+            { header: 'TaxDetails', label: 'Tax Details', type: 'textarea' },
+            { header: 'ExtraCharges', label: 'Extra Charges', type: 'currency' },
+            { header: 'ExtraChargesBreakup', label: 'Extra Charges Breakup', type: 'textarea' },
+            { header: 'RoundOffAmount', label: 'Round-Off Amount', type: 'currency' },
+            { header: 'Remarks', label: 'Remarks', type: 'textarea' },
+            { header: 'Progress', label: 'Progress', type: 'status' },
+            { header: 'ProgressConfirmedAt', label: 'Confirmed At', type: 'datetime' },
+            { header: 'ProgressConfirmedBy', label: 'Confirmed By', type: 'text' },
+            { header: 'ProgressConfirmedComment', label: 'Confirmed Comment', type: 'textarea' },
+            { header: 'ProgressCompletedAt', label: 'Completed At', type: 'datetime' },
+            { header: 'ProgressCompletedBy', label: 'Completed By', type: 'text' },
+            { header: 'ProgressCancelledAt', label: 'Cancelled At', type: 'datetime' },
+            { header: 'ProgressCancelledBy', label: 'Cancelled By', type: 'text' },
+            { header: 'ProgressCancelledComment', label: 'Cancelled Comment', type: 'textarea' },
+            { header: 'Status', label: 'Status', type: 'status' },
+            { header: 'AccessRegion', label: 'Access Region', type: 'text' }
+        ]),
+        IncludeInAuthorizationPayload: 'TRUE',
+        Functional: 'FALSE',
+        PreAction: '',
+        PostAction: '',
+        Reports: '',
+        CustomUIName: '',
+        Settings: JSON.stringify([
+            { name: 'PaymentRoundOffMultiplier', type: 'number', value: 5, detail: 'Round-off tolerance multiplier applied to currency RoundingInterval (0 disables round-off).' }
+        ]),
+        ListViews: JSON.stringify([
+            {
+              name: 'OpenPurchases', label: 'Open Purchases', default: true, icon: 'shopping_bag', target: true, actions: false,
+              item: {
+                layout: 'caption,label', labels: ['{displaySupplierName}'], captions: ['{Code} | {displayDate}'],
+                metaLabel: '{displayTotalAmount}', metaCaption: '{displayProgressSummary}'
+              }
+            },
+            {
+              name: 'Drafts', icon: 'edit_note', target: true, actions: false,
+              item: {
+                layout: 'caption,label', labels: ['{displaySupplierName}'], captions: ['{Code} | {displayDate}'],
+                metaChip: '{displayTotalAmount}', chipColor: 'blue-grey', chipOutline: true
+              }
+            },
+            {
+              name: 'PendingStock', label: 'Pending Stock', icon: 'inventory',
+              permission: 'postStock', target: 'PostStock', actions: false,
+              item: {
+                layout: 'caption,label', labels: ['{displaySupplierName}'], captions: ['{Code} | {displayDate}'],
+                metaLabel: '{displayStockRatio}', metaCaption: '{displayStockStatus}'
+              }
+            },
+            {
+              name: 'PendingPayment', label: 'Pending Payment', icon: 'payments',
+              permission: 'recordPayment', target: 'RecordPayment', actions: false,
+              item: {
+                layout: 'caption,label', labels: ['{displaySupplierName}'], captions: ['{Code} | {displayDate}'],
+                metaLabel: '{displayBalanceDue}', metaCaption: '{displayPaymentStatus}'
+              }
+            },
+            {
+              name: 'Done', color: 'grey-7', target: true, actions: false,
+              item: {
+                layout: 'caption,label,caption', labels: ['{displaySupplierName}'],
+                captions: ['{Code} | {displayDate}', '{displaySettledBy} | {displaySettledDate}'],
+                metaLabel: '{displayProgressLabel}', metaCaption: '{displaySettledComment}',
+                metaColor: { column: 'Progress', default: 'grey-7', map: { COMPLETED: 'positive', CANCELLED: 'negative' } }
+              }
+            },
+            {
+              name: 'PendingStockItems', label: 'Pending Stock Items', target: false, props: { clickable: false }, actions: false,
+              item: {
+                layout: 'caption,label,caption', labels: ['{displayItemName}'],
+                captions: ['{PurchaseCode} | {displaySupplierName}', '{displayStockBreakdown}'],
+                metaLabel: '{displayRemainingQty}', metaCaption: '{displayItemStockState}'
+              }
+            }
+        ]),
+        Relations: JSON.stringify({
+            SupplierCode: CONFIG.MASTER_SHEETS.SUPPLIERS,
+            WarehouseCode: CONFIG.MASTER_SHEETS.WAREHOUSES,
+            Currency: CONFIG.MASTER_SHEETS.CURRENCIES
+        }),
+        Options: JSON.stringify({
+            Progress: ['DRAFT', 'CONFIRMED', 'COMPLETED', 'CANCELLED'],
+            ExtraChargeType: ['freight', 'commission', 'handling', 'other']
+        })
+    },
+    {
+        Name: CONFIG.OPERATION_SHEETS.PURCHASE_ITEMS,
+        Scope: 'operation',
+        ParentResource: CONFIG.OPERATION_SHEETS.PURCHASES,
+        IsActive: 'TRUE',
+        SheetName: CONFIG.OPERATION_SHEETS.PURCHASE_ITEMS,
+        CodePrefix: 'PURI',
+        CodeSequenceLength: 6,
+        LastDataUpdatedAt: 0,
+        Audit: 'TRUE',
+        RequiredHeaders: 'PurchaseCode,SKU,Quantity',
+        UniqueHeaders: '',
+        UniqueCompositeHeaders: '',
+        DefaultValues: JSON.stringify({
+            Status: 'Active', Quantity: 0, StockedQuantity: 0, Rate: 0, DiscountAmount: 0, TaxCode: '',
+            TaxableAmount: 0, TaxAmount: 0, LineTotal: 0, Progress: 'PENDING'
+        }),
+        AccessRegionSource: '',
+        OwnerUserField: 'CreatedBy',
+        AdditionalActions: '',
+        Menu: JSON.stringify([]),
+        UIFields: JSON.stringify([
+            { header: 'Code', label: 'Code', type: 'text' },
+            { header: 'PurchaseCode', label: 'Purchase Code', type: 'text' },
+            { header: 'SKU', label: 'SKU', type: 'text' },
+            { header: 'Quantity', label: 'Quantity', type: 'number' },
+            { header: 'StockedQuantity', label: 'Stocked Quantity', type: 'number' },
+            { header: 'Rate', label: 'Rate', type: 'currency' },
+            { header: 'DiscountAmount', label: 'Discount Amount', type: 'currency' },
+            { header: 'TaxCode', label: 'Tax Code', type: 'text' },
+            { header: 'TaxableAmount', label: 'Taxable Amount', type: 'currency' },
+            { header: 'TaxAmount', label: 'Tax Amount', type: 'currency' },
+            { header: 'LineTotal', label: 'Line Total', type: 'currency' },
+            { header: 'Remarks', label: 'Remarks', type: 'textarea' },
+            { header: 'Progress', label: 'Progress', type: 'status' },
+            { header: 'Status', label: 'Status', type: 'status' }
+        ]),
+        IncludeInAuthorizationPayload: 'TRUE',
+        Functional: 'FALSE',
+        PreAction: '',
+        PostAction: '',
+        Reports: '',
+        CustomUIName: '',
+        ListViews: '',
+        Relations: JSON.stringify({
+            SKU: { resource: CONFIG.MASTER_SHEETS.SKUS, targetHeader: 'Code', labelHeader: '$product.Name' },
+            TaxCode: CONFIG.MASTER_SHEETS.TAXES
+        }),
+        Options: JSON.stringify({ Progress: ['PENDING', 'PARTIAL', 'STOCKED', 'CANCELLED'] })
+    },
+    {
+        Name: CONFIG.OPERATION_SHEETS.PURCHASE_PAYMENTS,
+        Scope: 'operation',
+        ParentResource: CONFIG.OPERATION_SHEETS.PURCHASES,
+        IsActive: 'TRUE',
+        SheetName: CONFIG.OPERATION_SHEETS.PURCHASE_PAYMENTS,
+        CodePrefix: 'PPAY',
+        CodeSequenceLength: 6,
+        LastDataUpdatedAt: 0,
+        Audit: 'TRUE',
+        RequiredHeaders: 'PurchaseCode,Date,Amount,Mode,Username',
+        UniqueHeaders: '',
+        UniqueCompositeHeaders: '',
+        DefaultValues: '{"Status":"Active","Amount":0}',
+        AccessRegionSource: JSON.stringify({
+            subject: [
+              { column: 'PurchaseCode', resource: CONFIG.OPERATION_SHEETS.PURCHASES, empty: 'next', fail: 'user' },
+              { user: true }
+            ]
+        }),
+        OwnerUserField: 'CreatedBy',
+        AdditionalActions: JSON.stringify([
+            { action: 'Void', label: 'Void', icon: 'block', color: 'negative', kind: 'mutate', confirm: false, column: 'Status', columnValue: 'Inactive', visibleWhen: { column: 'Status', op: 'eq', value: 'Active' } }
+        ]),
+        Menu: JSON.stringify([]),
+        UIFields: JSON.stringify([
+            { header: 'Code', label: 'Code', type: 'text' },
+            { header: 'PurchaseCode', label: 'Purchase Code', type: 'text' },
+            { header: 'Date', label: 'Date', type: 'date' },
+            { header: 'Amount', label: 'Amount', type: 'currency' },
+            { header: 'Mode', label: 'Payment Mode', type: 'openselect', source: 'AppOption' },
+            { header: 'Reference', label: 'Reference', type: 'text' },
+            { header: 'Remarks', label: 'Remarks', type: 'textarea' },
+            { header: 'Username', label: 'User Name', type: 'text' },
+            { header: 'Status', label: 'Status', type: 'status' },
+            { header: 'AccessRegion', label: 'Access Region', type: 'text' }
+        ]),
+        IncludeInAuthorizationPayload: 'TRUE',
+        Functional: 'FALSE',
+        PreAction: '',
+        PostAction: '',
+        Reports: '',
+        CustomUIName: '',
+        ListViews: '',
+        Relations: JSON.stringify({ PurchaseCode: CONFIG.OPERATION_SHEETS.PURCHASES }),
+        Options: JSON.stringify({ Mode: ['Cash', 'Cheque', 'Bank Transfer', 'Card', 'Other'] })
+    },
+    {
         Name: CONFIG.OPERATION_SHEETS.STOCK_MOVEMENTS,
         Scope: 'operation',
         IsActive: 'TRUE',
@@ -1841,7 +2077,7 @@ function initAppResourcesCodeConfig() {
             SKU: { resource: CONFIG.MASTER_SHEETS.SKUS, targetHeader: 'Code', labelHeader: '$product.Name' }
         }),
         Options: JSON.stringify({
-            ReferenceType: ['GRN', 'DirectEntry', 'StockAdjustment', 'OutletRestock', 'OutletReturn', 'WarehouseTransfer']
+            ReferenceType: ['GRN', 'DirectEntry', 'StockAdjustment', 'OutletRestock', 'OutletReturn', 'WarehouseTransfer', 'Purchase', 'PurchaseCancel']
         })
     },
     {

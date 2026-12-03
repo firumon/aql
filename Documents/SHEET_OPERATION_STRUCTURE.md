@@ -30,6 +30,9 @@ This document describes the current operation-scope sheet families and their rol
 - `PortClearance`
 - `GoodsReceipts`
 - `GoodsReceiptItems`
+- `Purchases`
+- `PurchaseItems`
+- `PurchasePayments`
 - `StockMovements`
 - `WarehouseStorages`
 - `Outlet-Visits`
@@ -51,7 +54,10 @@ This document describes the current operation-scope sheet families and their rol
 - Both storage sheets (`WarehouseStorages`, `OutletStorages`) follow one balance rule: rows are never deleted, so `0` and negative balances stay as rows, and every changed or new row stamps `UpdatedAt` and `Revision`. Keeping `0` rows lets delta reads (`UpdatedAt` > client cursor) carry the change to the app, which only upserts on a delta
 - `POReceivings` is the editable inspection layer between `PurchaseOrders` and finalized `GoodsReceipts`; it stores direct `ProcurementCode` context and `POReceivingItems` stores entered inspection quantities only
 - `GoodsReceipts` and `GoodsReceiptItems` are finalized GRN resources; `GoodsReceiptItems.Qty` stores accepted quantity only
-- `StockMovements` is the inventory ledger for direct stock entry and GRN stock posting; `WarehouseStorages` is updated from its post-write hook
+- `Purchases` holds direct purchase details and tracks order progress, stock, and payment. `PurchaseItems` holds the bought and stocked counts for each item. `PurchasePayments` holds each payment. See [Direct Purchases](SHEET_PROCUREMENT_STRUCTURE.md#direct-purchases).
+- `StockMovements` records warehouse stock changes. Its post-write hook updates `WarehouseStorages`.
+  `Purchase` marks stock posted from a direct purchase. `PurchaseCancel` marks stock taken back on full cancellation.
+  Both use `ReferenceCode` to link to the purchase.
 - `OutletMovements` is the outlet stock ledger; `OutletStorages` is the derived SKU-only current balance and must not be edited directly by frontend pages
 - Outlet restock allocation is stored on `OutletRestockItems` rows; `OutletDeliveries` stores a CSV of ORI codes in `OutletRestockItemCodes`. Delivery item completion posts outlet stock.
 

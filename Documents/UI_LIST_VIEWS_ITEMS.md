@@ -144,6 +144,27 @@ These four views show the supplier name and
 The four item tabs are read-only. Each sets `target: false` and `props: { clickable: false }`.
 `PendingPOItems` also sets `permission: { PurchaseOrders: 'read' }`.
 
+### Purchases seed settings
+
+All six views set `actions: false`. The seed sets the look, view permissions, and click targets.
+The source in `Purchases/Data/useList.js` supplies the rows, display fields, and sort order for these views when the purchase UI is built.
+
+The first five views use `{displaySupplierName}` as the label and `{Code} | {displayDate}` as the first caption.
+`displaySupplierName` gives the name for either a saved supplier or a walk-in supplier.
+
+| View key | Rows and target | Display fields |
+|---|---|---|
+| `OpenPurchases` | Default tab, labeled Open Purchases. Active `DRAFT` and `CONFIRMED` purchases. `target: true` opens View. | `metaLabel` uses `displayTotalAmount`. `metaCaption` uses `displayProgressSummary` for the purchase, stock, and payment states. |
+| `Drafts` | Active `DRAFT` purchases. `target: true` opens View. | `metaChip` uses `displayTotalAmount` in an outlined chip. |
+| `PendingStock` | Active `CONFIRMED` purchases where `StockStatus` is other than `STOCKED`. Uses `permission: 'postStock'` and `target: 'PostStock'`. | `metaLabel` uses `displayStockRatio` for the stock count. `metaCaption` uses `displayStockStatus`. |
+| `PendingPayment` | Active `CONFIRMED` purchases where `PaymentStatus` is other than `PAID`. Uses `permission: 'recordPayment'` and `target: 'RecordPayment'`. | `metaLabel` uses `displayBalanceDue`. `metaCaption` uses `displayPaymentStatus`. |
+| `Done` | Active `COMPLETED` and `CANCELLED` purchases, newest settled first. `target: true` opens View. | Adds `{displaySettledBy} \| {displaySettledDate}` below the supplier. `metaLabel` uses `displayProgressLabel` and `metaCaption` uses `displaySettledComment`. The side is positive for `Progress: COMPLETED` and negative for `Progress: CANCELLED`. |
+| `PendingStockItems` | Active `PurchaseItems` in `PENDING` or `PARTIAL` on `CONFIRMED` purchases. | Uses `displayItemName` as the label, `{PurchaseCode} \| {displaySupplierName}` as the first caption, and `displayStockBreakdown` for bought and stocked counts. `metaLabel` uses `displayRemainingQty`. `metaCaption` uses `displayItemStockState`. |
+
+`OpenPurchases`, `Drafts`, `Done`, and `PendingStockItems` have no extra view permission gate.
+`PendingStockItems` sets `target: false` and `props: { clickable: false }` so item rows stay read-only.
+For `Done`, the purchase sheet has a cancellation comment. The comment can be blank for completed rows.
+
 ### Progress shown by the list name
 
 The seeds leave out a row progress chip or label when the source rule fixes that

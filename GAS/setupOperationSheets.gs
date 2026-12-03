@@ -205,6 +205,63 @@ function setup_getOperationSchemas() {
                             ProgressCompletedAt: 160, ProgressCompletedBy: 150, ProgressCompletedComment: 220, Status: 100 }
         },
         {
+            resourceName: CONFIG.OPERATION_SHEETS.PURCHASES,
+            headers: [
+              'Code', 'Date', 'SupplierCode', 'SupplierName', 'WarehouseCode', 'SupplierInvoiceNo', 'Currency',
+              'TaxInclusive', 'Username', 'SubtotalAmount', 'DiscountAmount', 'TotalTaxableAmount', 'TaxAmount',
+              'TaxDetails', 'ExtraCharges', 'ExtraChargesBreakup', 'RoundOffAmount',
+              'Remarks', 'Progress', 'ProgressConfirmedAt', 'ProgressConfirmedBy',
+              'ProgressConfirmedComment', 'ProgressCompletedAt', 'ProgressCompletedBy', 'ProgressCancelledAt',
+              'ProgressCancelledBy', 'ProgressCancelledComment', 'Status', 'AccessRegion'
+            ].concat(commonAuditColumns),
+            statusDefault: 'Active',
+            defaults: {
+              Status: 'Active', Progress: 'DRAFT',
+              Currency: 'AED', TaxInclusive: 'FALSE', SubtotalAmount: 0, DiscountAmount: 0, TotalTaxableAmount: 0,
+              TaxAmount: 0, TaxDetails: '[]', ExtraCharges: 0,
+              ExtraChargesBreakup: '{"freight":0,"commission":0,"handling":0,"other":0}',
+              RoundOffAmount: 0
+            },
+            columnWidths: {
+              Code: 150, Date: 130, SupplierCode: 150, SupplierName: 200, WarehouseCode: 150, SupplierInvoiceNo: 180,
+              Currency: 100, TaxInclusive: 120, Username: 150, SubtotalAmount: 130, DiscountAmount: 130,
+              TotalTaxableAmount: 160, TaxAmount: 120, TaxDetails: 250, ExtraCharges: 130, ExtraChargesBreakup: 260,
+              RoundOffAmount: 140, Remarks: 240, Progress: 140,
+              ProgressConfirmedAt: 170, ProgressConfirmedBy: 160, ProgressConfirmedComment: 240,
+              ProgressCompletedAt: 170, ProgressCompletedBy: 160, ProgressCancelledAt: 170, ProgressCancelledBy: 160,
+              ProgressCancelledComment: 240, Status: 100, AccessRegion: 130
+            }
+        },
+        {
+            resourceName: CONFIG.OPERATION_SHEETS.PURCHASE_ITEMS,
+            headers: [
+              'Code', 'PurchaseCode', 'SKU', 'Quantity', 'StockedQuantity', 'Rate', 'DiscountAmount',
+              'TaxCode', 'TaxableAmount', 'TaxAmount', 'LineTotal', 'Remarks', 'Progress', 'Status'
+            ].concat(commonAuditColumns),
+            statusDefault: 'Active',
+            defaults: {
+              Status: 'Active', Quantity: 0, StockedQuantity: 0, Rate: 0, DiscountAmount: 0, TaxCode: '',
+              TaxableAmount: 0, TaxAmount: 0, LineTotal: 0, Progress: 'PENDING'
+            },
+            columnWidths: {
+              Code: 150, PurchaseCode: 150, SKU: 150, Quantity: 110, StockedQuantity: 140,
+              Rate: 110, DiscountAmount: 130, TaxCode: 120, TaxableAmount: 140, TaxAmount: 120,
+              LineTotal: 120, Remarks: 220, Progress: 130, Status: 100
+            }
+        },
+        {
+            resourceName: CONFIG.OPERATION_SHEETS.PURCHASE_PAYMENTS,
+            headers: [
+              'Code', 'PurchaseCode', 'Date', 'Amount', 'Mode', 'Reference', 'Remarks', 'Username', 'Status', 'AccessRegion'
+            ].concat(commonAuditColumns),
+            statusDefault: 'Active',
+            defaults: { Status: 'Active', Amount: 0 },
+            columnWidths: {
+              Code: 150, PurchaseCode: 150, Date: 130, Amount: 120, Mode: 150, Reference: 180, Remarks: 220,
+              Username: 150, Status: 100, AccessRegion: 130
+            }
+        },
+        {
             resourceName: CONFIG.OPERATION_SHEETS.GOODS_RECEIPTS,
             headers: ['Code', 'ProcurementCode', 'PurchaseOrderCode', 'POReceivingCode', 'Date', 'Status', 'AccessRegion'].concat(commonAuditColumns),
             statusDefault: 'Active',

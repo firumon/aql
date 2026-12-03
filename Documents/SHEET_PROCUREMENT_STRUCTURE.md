@@ -35,6 +35,9 @@ This document describes the procurement-related sheet families used for purchasi
 - `GoodsReceipts`
 - `GoodsReceiptItems`
 - `POFulfillments`
+- `Purchases`
+- `PurchaseItems`
+- `PurchasePayments`
 
 ## Structural Expectations
 - parent/child workflow sheets are used across the procurement process
@@ -196,6 +199,88 @@ for order rules, notes, cancellations, and the receiving handoff.
 - **Goods Receipts**: `GoodsReceipts` stores finalized GRN headers linked to `ProcurementCode`, `PurchaseOrderCode`, and `POReceivingCode`; invalidation is represented by `Status = Inactive`.
 - **Goods Receipt Items**: `GoodsReceiptItems.Qty` stores accepted quantity only, derived as `max(ReceivedQty - DamagedQty - RejectedQty, 0)` at GRN generation.
 - **Procurement Progress**: saving a PO receiving draft can move `PO_ISSUED` to `GOODS_RECEIVING`; generating GRN moves procurement to `GRN_GENERATED`; invalidating a GRN rolls the receiving back to `CONFIRMED` and procurement to `GOODS_RECEIVING` unless procurement is already `COMPLETED`.
+
+## Direct Purchases
+
+`Purchases` holds the main record for a direct purchase. `PurchaseItems` holds the items and their stock counts.
+`PurchasePayments` holds each payment. Both child sheets link to the purchase by `PurchaseCode`.
+The three sheets use the operation scope and end with `CreatedAt`, `UpdatedAt`, `Revision`, `CreatedBy`, and `UpdatedBy`.
+All three default to `Status: Active`. Both unique header settings are blank for all three.
+
+### Columns and defaults
+
+- **`Purchases`** (`PUR`, 5 digits). Its 29 columns before audit are `Code`, `Date`, `SupplierCode`, `SupplierName`,
+  `WarehouseCode`, `SupplierInvoiceNo`, `Currency`, `TaxInclusive`, `Username`, `SubtotalAmount`, `DiscountAmount`,
+  `TotalTaxableAmount`, `TaxAmount`, `TaxDetails`, `ExtraCharges`, `ExtraChargesBreakup`,
+  `RoundOffAmount`, `Remarks`, `Progress`, `ProgressConfirmedAt`,
+  `ProgressConfirmedBy`, `ProgressConfirmedComment`, `ProgressCompletedAt`, `ProgressCompletedBy`, `ProgressCancelledAt`,
+  `ProgressCancelledBy`, `ProgressCancelledComment`, `Status`, and `AccessRegion`.
+  - The sheet requires `Date`, `Currency`, and `Username`. Each of `SupplierCode`, `SupplierName`, and
+    `WarehouseCode` is optional at sheet level. The app rule calls for at least one of the two supplier fields.
+  - `Progress` defaults to `DRAFT`. It also allows `CONFIRMED`, `COMPLETED`, and `CANCELLED`.
+  - `Currency` defaults to `AED`. `TaxInclusive` defaults to the text `FALSE` and also allows `TRUE`.
+    `SubtotalAmount`, `DiscountAmount`, `TotalTaxableAmount`, `TaxAmount`, `ExtraCharges`, and
+    `RoundOffAmount` each default to `0`. `TaxDetails` defaults to `[]`.
+    `ExtraChargesBreakup` defaults to `{"freight":0,"commission":0,"handling":0,"other":0}`.
+  - The app works out the total, amount paid, stock status, and payment status as it reads the purchase.
+- **`PurchaseItems`** (`PURI`, 6 digits). Its 14 columns before audit are `Code`, `PurchaseCode`, `SKU`,
+  `Quantity`, `StockedQuantity`, `Rate`, `DiscountAmount`, `TaxCode`, `TaxableAmount`, `TaxAmount`, `LineTotal`,
+  `Remarks`, `Progress`, and `Status`.
+  - The sheet requires `PurchaseCode`, `SKU`, and `Quantity`.
+  - The app gets the unit of measure from the matching `SKUs` row.
+  - `Quantity`, `StockedQuantity`, `Rate`, `DiscountAmount`, `TaxableAmount`, `TaxAmount`, and `LineTotal` each
+    default to `0`. `TaxCode` defaults to empty text. `Progress` defaults to `PENDING`. It also allows
+    `PARTIAL`, `STOCKED`, and `CANCELLED`.
+- **`PurchasePayments`** (`PPAY`, 6 digits). The columns before audit are `Code`, `PurchaseCode`, `Date`, `Amount`,
+  `Mode`, `Reference`, `Remarks`, `Username`, `Status`, and `AccessRegion`.
+  - The sheet requires `PurchaseCode`, `Date`, `Amount`, `Mode`, and `Username`. `Amount` defaults to `0`.
+    The mode choices are Cash, Cheque, Bank Transfer, Card, and Other.
+  - Payment rows use `Status` to show whether a payment is active or voided.
+
+### Access region and round-off
+
+- For `Purchases`, `AccessRegionSource` checks `WarehouseCode` in `Warehouses` first. A blank or failed warehouse
+  lookup goes to `SupplierCode` in `Suppliers`. A blank or failed supplier lookup goes to the user's region.
+- `PurchaseItems` leaves `AccessRegionSource` blank. For `PurchasePayments`, the seed looks up `PurchaseCode` in
+  `Purchases`. A blank or failed lookup goes to the user's region.
+- `Purchases.Settings` seeds the number `PaymentRoundOffMultiplier` at `5`. The payment rule multiplies the currency's
+  `RoundingInterval` by this number to get the largest allowed round-off. A value of `0` turns off round-off.
+
+### Actions and lists
+
+All six action seeds use `confirm: false`. The five purchase actions use the purchase code as the subtitle.
+
+| Action | When it is shown | What the seed does |
+|---|---|---|
+| `Confirm` | `DRAFT` purchase | Sets `Progress` to `CONFIRMED`. Takes an optional confirmation comment. |
+| `PostStock` | The seed checks `Progress = CONFIRMED`. The app checks that stock is still due. | Opens the `post-stock` action page. |
+| `RecordPayment` | The seed allows `CONFIRMED` and `COMPLETED`. The app checks whether you can add or void a payment. | **Manage Payments** opens the `record-payment` action page. |
+| `Cancel` | `DRAFT` purchase | Sets `Progress` to `CANCELLED`. Needs a cancellation reason. |
+| `ForceCancel` | `CONFIRMED` or `COMPLETED` purchase | Opens the `force-cancel` action page. |
+| `Void` | Active payment | Sets the payment's `Status` to `Inactive`. |
+
+`Purchases` seeds six list views. `OpenPurchases` is the default. `Drafts` and `Done` also open the purchase record.
+`PendingStock` and `PendingPayment` open their action pages and check the matching permission.
+`PendingStockItems` is read-only. All six hide row actions.
+See [Purchases seed settings](UI_LIST_VIEWS_ITEMS.md#purchases-seed-settings).
+
+The Purchase menu links to Purchases, Post Purchase Stock, and Record Purchase Payment. The last two need
+`canPostStock` and `canRecordPayment`, in that order.
+
+### Existing APP.Resources rows
+
+Sync APP.Resources from Code refreshes `Purchases.DefaultValues` and `Purchases.UIFields`.
+It keeps a filled `Purchases.Options` cell. Remove the old `StockStatus` and `PaymentStatus` keys
+from that cell to apply the new options.
+
+### Stock movement links
+
+`StockMovements.Options.ReferenceType` includes `Purchase` for stock posted from a purchase and
+`PurchaseCancel` for stock taken back on full cancellation. `ReferenceCode` holds the purchase code.
+The stock posting link uses `ReferenceItemCode` for the purchase item code.
+
+Sync APP.Resources from Code keeps a filled `Options` cell on the existing `StockMovements` row.
+Add both values to that cell's `ReferenceType` list and keep the options already saved there.
 
 ## Canonical Detail Owners
 - Workflow detail: [WORKFLOW_OUTLET_OPERATIONS.md](F:/AQL/Documents/WORKFLOW_OUTLET_OPERATIONS.md)
