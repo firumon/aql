@@ -265,25 +265,37 @@ The `AccessRegionSource` column in `APP.Resources` configures how a record's acc
 
 
 ## Settings Column Schema & Usage
-The `Settings` column in `APP.Resources` defines configurable setting descriptors for the resource.
 
-* **Purpose**: Allows declaring per-resource configuration settings that can be customized in the UI or runtime.
-* **Format**: A JSON array of setting objects.
-* **Fallback**: An empty array `[]` or blank cell means "no custom settings".
-* **Exposed on Metadata**: Populated on the resource metadata object as `settings` (defaulting to `[]`, never null or undefined).
-* **Setting Object Shape**:
+The `Settings` column in `APP.Resources` holds a JSON list of settings for one resource.
+The app reads this list as `settings`. A blank cell gives an empty list (`[]`).
+
 ```json
 [
   {
-    "key": "string",
-    "label": "string",
-    "type": "text | number | boolean | select",
-    "default": "any",
-    "options": ["string"]
+    "name": "ExampleMode",
+    "detail": "Choose a mode.",
+    "type": "select",
+    "value": "Basic",
+    "options": ["Basic", "Full"]
   }
 ]
 ```
-`options` is only required when `type` is `"select"`.
+
+- `name` is required and must be unique within the resource. It starts with a letter
+  and uses only letters and digits. The rule is `/^[A-Za-z][A-Za-z0-9]*$/`.
+- `detail` is an optional plain-text note.
+- `type` can be `text`, `textarea`, `number`, `toggle`, `select`, `date`,
+  `datetime`, `currency`, `tel`, or `link`.
+- `value` is saved as true or false for `toggle`, a number for `number`, and text
+  for `select` and all other types.
+- `options` is a list of text choices for `select`. The manager saves `[]` for
+  other types. Code seeds can leave out `options`.
+
+When it loads old settings, the Settings Manager can use `key` for `name`,
+`label` for `detail`, and `default` for `value`. It saves the fields shown above.
+
+Sync APP.Resources from Code protects a filled `Settings` cell. It treats an
+empty list (`[]`) or empty object (`{}`) as blank.
 
 ## Dashboard Column Schema & Usage
 The `Dashboard` column in `APP.Resources` declares this resource's tiles on the **one global
