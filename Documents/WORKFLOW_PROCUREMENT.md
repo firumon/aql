@@ -582,3 +582,66 @@ settlement page. The last four tabs show read-only item rows.
 
 ## Maintenance Rule
 Update this document whenever procurement approval rules, receiving inspection contracts, or warehouse inventory posting logic change.
+
+---
+
+## Purchases (Direct Purchase) Workflow
+
+A Direct Purchase lets you buy items without a Purchase Requisition, RFQ, or Purchase Order.
+
+### Lifecycle
+- **`DRAFT`**: New purchase. You can edit it or cancel it.
+- **`CONFIRMED`**: Purchase is locked. You can now post stock and record payments.
+- **`COMPLETED`**: All items are stocked (`StockStatus = STOCKED`) and all money is paid (`PaymentStatus = PAID`).
+- **`CANCELLED`**: Purchase is cancelled.
+
+### Two Independent Channels
+
+The app works out these values from the current rows.
+
+- `TotalAmount` is the taxable amount plus tax and extra charges, less the purchase discount.
+  Line discounts are already part of the taxable amount. The total is rounded to two places and has a floor of zero.
+- `PaidAmount` is the sum of active `PurchasePayments` amounts.
+- `StockStatus` compares bought and stocked quantities from active `PurchaseItems`.
+  It moves from `PENDING` to `PARTIAL` to `STOCKED`.
+- `PaymentStatus` uses the total, the amount paid, and the saved `RoundOffAmount`.
+  It moves from `UNPAID` to `PARTIAL` to `PAID`.
+
+When a confirmed purchase reaches `STOCKED` and `PAID`, it moves to `COMPLETED`.
+The purchase header hides both status rows after cancellation.
+
+### Walk-In Supplier Rule (Cash-Only Gate)
+- If you pick a master supplier (`SupplierCode`), you can pay later (credit is allowed).
+- Leave `SupplierCode` blank and enter a walk-in `SupplierName` for a cash purchase. To confirm it, pay the full amount within the round-off limit.
+- To record a payment during Create Purchase, you need `Purchases:RecordPayment` and `PurchasePayments:create`. If you lack either, save the walk-in purchase as a draft.
+- On the Confirmation step, the payment amount follows the purchase total until you edit it. Turning payment off and back on uses the current total again.
+- To post stock during Create Purchase, you need `Purchases:PostStock` and `StockMovements:create`.
+
+### Stock Posting (`PostStock`)
+- `WarehouseCode` is optional on the purchase header. If it was blank, `PostStock` asks you to pick a warehouse.
+- Each item shows `Remaining = Quantity - StockedQuantity`. You cannot post more than `Remaining`.
+- The unit shown for each item comes from the matching `SKUs` row.
+- Each item has a `StorageName` (default `_default`).
+- Posting stock creates `StockMovements` rows (`ReferenceType = 'Purchase'`) and updates `WarehouseStorages`.
+
+### Configurable Round-Off
+- Round-off tolerance is `Currencies.RoundingInterval * PaymentRoundOffMultiplier` (from `Purchases` resource settings; `0` turns round-off off).
+- If `TotalPaid - TotalAmount` is positive and within tolerance, it sets `RoundOffAmount` and marks the purchase `PAID`.
+- If `TotalPaid - TotalAmount` is above tolerance, the payment is blocked.
+- If `TotalPaid - TotalAmount` is negative and within tolerance, you can turn on **"Close payment with Round Off"** to mark the purchase `PAID`.
+
+### Manage Payments (`RecordPayment`)
+- The Purchase View shows payment history. Open **Manage Payments** to record a new payment or cancel an active one.
+- The action is for active `CONFIRMED` and `COMPLETED` purchases and requires `Purchases:RecordPayment`.
+- To record a new payment, the purchase must be `CONFIRMED` with money still due. You also need `PurchasePayments:create`.
+- The page shows both active and cancelled payments. To cancel an active payment, you also need `PurchasePayments:Void`.
+- Cancelling marks the payment `Inactive` and resets `RoundOffAmount` to `0`.
+  If payment is now due, a completed purchase returns to `CONFIRMED`. The payment form uses the new balance if you can record a payment.
+
+### Force Cancel (`ForceCancel`)
+- `Cancel` (popup) works only on `DRAFT` purchases.
+- `ForceCancel` (dedicated page) works on `CONFIRMED` and `COMPLETED` purchases.
+- Turn on **Confirm cancellation** to show the required cancellation comment.
+- If any items were stocked, the page loads their stock movements before you can submit. Purchases with no stocked items skip this step.
+- On submit, it reverses prior `StockMovements` (`ReferenceType = 'PurchaseCancel'`), marks all active payments `Inactive`,
+  marks all active items `CANCELLED`, resets `RoundOffAmount` to `0`, and sets the purchase to `CANCELLED`.
