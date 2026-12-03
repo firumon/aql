@@ -17,16 +17,19 @@
           </template>
         </div>
 
-        <q-input v-if="session.postStockOnCreate.value" outlined label="Storage Name"
-          :model-value="session.stockStorageName.value" placeholder="_default" :readonly="!session.working.value"
-          @update:model-value="session.stockStorageName.value = $event" />
+        <component v-if="session.postStockOnCreate.value" :is="OpenSelectField"
+          :model-value="session.stockStorageName.value || '_default'" :record="session.record.value"
+          :config="storageFieldConfig" header="Storage Name"
+          @update:model-value="val => { session.stockStorageName.value = val || '_default' }" />
       </q-card-section>
     </q-card>
   </div>
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import SectionDividerLabel from 'components/shared/SectionDividerLabel.vue'
+import { resolveFieldComponent } from 'src/_fields/useFieldResolver'
 import { usePurchaseFormContext } from 'src/_ui/AQL/composables/Operation/Purchases/usePurchaseFormContext'
 
 defineOptions({ name: 'PurchaseQuickStock' })
@@ -35,4 +38,12 @@ const props = defineProps({
   step: { type: Number, default: 3 }
 })
 const { session, ui, gutterClass, isActive } = usePurchaseFormContext(props)
+const OpenSelectField = resolveFieldComponent('openselect', 'add')
+const storageFieldConfig = computed(() => ({
+  label: 'Storage Name',
+  options: session.storageOptions.value,
+  freeTextLabel: 'Add New Storage',
+  hideBottomSpace: true,
+  disable: !session.working.value
+}))
 </script>

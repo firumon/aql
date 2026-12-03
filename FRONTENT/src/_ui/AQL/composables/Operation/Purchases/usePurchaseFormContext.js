@@ -74,6 +74,7 @@ export function mountPurchaseForm ({ pageState, resourceRecord, resourceConfig, 
   const { _C } = useCurrencyResource()
 
   const record = computed(() => pageState.getRecord(null, RESOURCE_NAME) || {})
+  const storageOptions = computed(() => source.storageOptionsOf(record.value.WarehouseCode))
   const rawItems = computed(() => pageState.getChildRows(ITEMS_RESOURCE, RESOURCE_NAME) || [])
   const items = computed(() => rawItems.value.filter((r) => r._action !== 'deactivate'))
   const code = computed(() => routeInfo.value?.code)
@@ -290,6 +291,7 @@ export function mountPurchaseForm ({ pageState, resourceRecord, resourceConfig, 
     confirmationComment,
     postStockOnCreate,
     stockStorageName,
+    storageOptions,
     recordPaymentOnCreate,
     paymentDate,
     paymentAmount,

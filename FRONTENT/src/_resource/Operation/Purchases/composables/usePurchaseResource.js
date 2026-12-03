@@ -5,7 +5,8 @@ import { useWarehouseResource } from 'src/_resource/Master/Warehouses/composable
 import { useSkuResource } from 'src/_resource/Master/SKUs/composables/useSkuResource'
 import { useCurrencyResource } from 'src/_resource/Master/Currencies/composables/useCurrencyResource'
 import { useTaxResource } from 'src/_resource/Master/Taxes/composables/useTaxResource'
-import { STOCK_REFERENCE } from 'src/_resource/Operation/StockMovements/composables/useStockMovementPayload'
+import { DEFAULT_STORAGE, STOCK_REFERENCE } from 'src/_resource/Operation/StockMovements/composables/useStockMovementPayload'
+import { useWarehouseStorageResource } from 'src/_resource/Operation/WarehouseStorages/composables/useWarehouseStorageResource'
 import {
   RESOURCE_NAME, ITEMS_RESOURCE, PAYMENTS_RESOURCE, deriveStockStatus
 } from './usePurchaseProgress'
@@ -22,6 +23,7 @@ export function usePurchaseResource () {
   return records.remember('usePurchaseResource', () => {
     const { getSupplier, activeChoices: supplierOptions } = useSupplierResource()
     const { getWarehouse, warehouseOptions } = useWarehouseResource()
+    const { rowsByWarehouse } = useWarehouseStorageResource()
     const { getSku, skuOptions, skuLabelOf } = useSkuResource()
     const { getCurrency, activeCurrencies } = useCurrencyResource()
     const { getTax, activeTaxGroups } = useTaxResource()
@@ -99,6 +101,17 @@ export function usePurchaseResource () {
       (includeInactive ? allPaymentsByPurchase.value : paymentsByPurchase.value).get(code) || []
     const stockMovementsOf = (code) => stockMovementsByPurchase.value.get(code) || []
 
+    const storageOptionsOf = (warehouseCode) => {
+      const rows = rowsByWarehouse.value.get(String(warehouseCode || '').trim()) || []
+      const names = new Set()
+      for (const row of rows) {
+        const name = String(row.StorageName ?? '').trim()
+        if (name && name !== DEFAULT_STORAGE) names.add(name)
+      }
+      const sortedNames = [...names].sort((a, b) => a.localeCompare(b))
+      return [DEFAULT_STORAGE, ...sortedNames].map((name) => ({ label: name, value: name }))
+    }
+
     const displaySupplierName = (purchase) => {
       const supplierCode = String(purchase?.SupplierCode || '').trim()
       if (supplierCode) return getSupplier(supplierCode)?.Name || supplierCode
@@ -129,6 +142,7 @@ export function usePurchaseResource () {
       displaySupplierName,
       supplierOptions,
       warehouseOptions,
+      storageOptionsOf,
       skuOptions,
       currencyOptions,
       taxOptions,

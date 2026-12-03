@@ -20,8 +20,7 @@
               <div class="text-caption text-grey-7">{{ details.supplier }}</div>
               <div v-if="details.warehouse" class="text-caption text-grey-7">{{ details.warehouse }}</div>
             </div>
-            <div class="col-auto row q-gutter-x-xs">
-              <q-badge rounded :color="details.progressColor">{{ details.progress }}</q-badge>
+            <div class="col-auto">
               <q-badge rounded :color="details.stockColor">{{ details.stockStatus }}</q-badge>
             </div>
           </div>

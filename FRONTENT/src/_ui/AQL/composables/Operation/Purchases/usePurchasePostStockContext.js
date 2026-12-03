@@ -2,7 +2,7 @@ import { computed, inject, nextTick, watch } from 'vue'
 import { useAuth } from 'src/composables/core/useAuth'
 import { useResourceConfig } from 'src/composables/resources/useResourceConfig'
 import { RESOURCE_NAME, usePurchaseResource } from 'src/_resource/Operation/Purchases/composables/usePurchaseResource'
-import { canPostStock, progressLabel, progressColor, stockStatusLabel, stockStatusColor } from 'src/_resource/Operation/Purchases/composables/usePurchaseProgress'
+import { canPostStock, stockStatusLabel, stockStatusColor } from 'src/_resource/Operation/Purchases/composables/usePurchaseProgress'
 import { buildPostStockNodes } from 'src/_resource/Operation/Purchases/composables/usePurchasePayload'
 import { useAQLConfig } from 'src/_ui/AQL/composables/useAQLConfig'
 
@@ -38,8 +38,6 @@ function createContext (api) {
       code: row.Code,
       supplier: source.displaySupplierName(row),
       warehouse: source.warehouseName(row.WarehouseCode),
-      progress: progressLabel(row.Progress),
-      progressColor: progressColor(row.Progress),
       stockStatus: stockStatusLabel(stockStatus.value),
       stockColor: stockStatusColor(stockStatus.value)
     }
@@ -47,6 +45,15 @@ function createContext (api) {
 
   const needsWarehouse = computed(() => Boolean(purchase.value && !String(purchase.value.WarehouseCode || '').trim()))
   const effectiveWarehouseCode = computed(() => String(purchase.value?.WarehouseCode || warehouseCode.value || '').trim())
+
+  const storageOptions = computed(() => {
+    const options = new Map(source.storageOptionsOf(effectiveWarehouseCode.value).map((option) => [option.value, option]))
+    for (const entry of Object.values(entriesMap.value)) {
+      const name = String(entry.storageName ?? '').trim()
+      if (name && !options.has(name)) options.set(name, { label: name, value: name })
+    }
+    return [...options.values()]
+  })
 
   const rows = computed(() => {
     if (!purchase.value) return []
@@ -141,6 +148,7 @@ function createContext (api) {
     needsWarehouse,
     warehouseCode,
     warehouseOptions: source.warehouseOptions,
+    storageOptions,
     rows,
     canSubmit,
     gate,
