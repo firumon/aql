@@ -54,6 +54,13 @@ ORDER invoices never repost warehouse stock for goods dispatched through fulfilm
 
 Only posted collections and allocations count toward settlement. Compute unallocated cash from the receipt minus posted allocations and invoice balance from issued amount minus posted credits and posted active allocations. Voids reverse their linked allocations; never erase the receipt record. If a credit would create an overpaid invoice, route the excess for explicit handling instead of silently losing it. Index lists: Drafts, Pending Approval if enabled, Unallocated, Allocated, Voided. Customer document label: Payment Receipt.
 
+## Branch status
+
+- **Plan written:** Sales Quotations, Sales Orders, Sales Invoices, and Customer Collections are the four main resources. This document records the proposed sheets, column order, links, and validations for each.
+- **Quotation groundwork committed:** GAS sheet definitions and resource metadata for the four quotation-related sheets; the first Index KPI section; and line-level quantity tracking. The focused schema and tracking tests passed. Sales is not enabled; the full PWA build was not verified.
+- **Not complete:** Customer master mapping, Quotation forms and review actions, end-to-end tenant testing, and implementation of Orders, Invoices, and Collections.
+- Implementation is paused at this point. No PR, merge, or tenant deployment.
+
 ## Implementation checklist (after plan review; no PR until requested)
 
 1. Confirm the customer master, access region/permissions, numbering series, posting/reversal rules and tenant toggles before implementing.
