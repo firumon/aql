@@ -6,7 +6,39 @@ function setup_getOperationSchemas() {
     const commonAuditColumns = ['CreatedAt', 'UpdatedAt', 'Revision', 'CreatedBy', 'UpdatedBy'];
 
     return [
-        ...setup_getSalesQuotationSchemas_(commonAuditColumns),
+        {
+            resourceName: CONFIG.OPERATION_SHEETS.SALES_REQUESTS,
+            headers: ['Code', 'CustomerCode', 'ReceivedDate', 'Channel', 'CustomerRFQNumber', 'ReplyDueDate',
+                'RequiredDeliveryDate', 'RequestedDeliveryTerms', 'RequestedPaymentTerms', 'AttachmentLink',
+                'AssignedTo', 'Remarks', 'Progress', 'Status', 'AccessRegion'].concat(commonAuditColumns),
+            statusDefault: 'Active',
+            defaults: { Status: 'Active', Progress: 'RECEIVED' }
+        },
+        {
+            resourceName: CONFIG.OPERATION_SHEETS.SALES_REQUEST_ITEMS,
+            headers: ['Code', 'SalesRequestCode', 'SKU', 'UOM', 'Description', 'RequestedSpecification',
+                'RequestedQuantity', 'Status'].concat(commonAuditColumns),
+            statusDefault: 'Active',
+            defaults: { Status: 'Active' }
+        },
+        {
+            resourceName: CONFIG.OPERATION_SHEETS.SALES_QUOTATIONS,
+            headers: ['Code', 'SalesRequestCode', 'CustomerCode', 'Date', 'ValidUntilDate', 'Currency',
+                'PriceListCode', 'PromisedDeliveryDate', 'DeliveryTerms', 'PaymentTerms', 'Subtotal',
+                'DiscountAmount', 'TaxableAmount', 'TaxAmount', 'ExtraCharges', 'TotalAmount',
+                'SupersedesQuotationCode', 'ApprovalStatus', 'SentAt', 'AcceptedAt', 'Remarks', 'Progress',
+                'Status', 'AccessRegion'].concat(commonAuditColumns),
+            statusDefault: 'Active',
+            defaults: { Status: 'Active', Progress: 'DRAFT', ApprovalStatus: 'NOT_REQUIRED', Subtotal: 0, DiscountAmount: 0, TaxableAmount: 0, TaxAmount: 0, ExtraCharges: 0, TotalAmount: 0 }
+        },
+        {
+            resourceName: CONFIG.OPERATION_SHEETS.SALES_QUOTATION_ITEMS,
+            headers: ['Code', 'SalesQuotationCode', 'SalesRequestItemCode', 'SKU', 'UOM', 'Description',
+                'OfferedSpecification', 'Quantity', 'Rate', 'DiscountAmount', 'TaxCode', 'TaxRate',
+                'TaxableAmount', 'TaxAmount', 'LineTotal', 'DeviationNote', 'Status'].concat(commonAuditColumns),
+            statusDefault: 'Active',
+            defaults: { Status: 'Active', DiscountAmount: 0, TaxableAmount: 0, TaxAmount: 0, LineTotal: 0 }
+        },
         {
             resourceName: CONFIG.OPERATION_SHEETS.PROCUREMENTS,
             headers: ['Code', 'Progress', 'ProgressCancelledAt', 'ProgressCancelledBy', 'ProgressCancelledComment',

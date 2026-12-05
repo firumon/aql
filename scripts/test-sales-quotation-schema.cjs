@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
-const sources = ['Constants.gs', 'salesQuotationSchema.gs', 'setupOperationSheets.gs', 'syncAppResources.gs']
+const sources = ['Constants.gs', 'setupOperationSheets.gs', 'syncAppResources.gs']
     .map(file => fs.readFileSync(path.join(root, 'GAS', file), 'utf8'));
 const { schemas, resources } = vm.runInNewContext(sources.join('\n') + `
     initAppResourcesCodeConfig();
