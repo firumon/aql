@@ -7,34 +7,30 @@ function setup_getOperationSchemas() {
 
     return [
         {
-            resourceName: CONFIG.OPERATION_SHEETS.SALES_REQUESTS,
-            headers: ['Code', 'CustomerCode', 'ReceivedDate', 'Channel', 'CustomerRFQNumber', 'ReplyDueDate',
-                'RequiredDeliveryDate', 'RequestedDeliveryTerms', 'RequestedPaymentTerms', 'AttachmentLink',
-                'AssignedTo', 'Remarks', 'Progress', 'Status', 'AccessRegion'].concat(commonAuditColumns),
-            statusDefault: 'Active',
-            defaults: { Status: 'Active', Progress: 'RECEIVED' }
-        },
-        {
-            resourceName: CONFIG.OPERATION_SHEETS.SALES_REQUEST_ITEMS,
-            headers: ['Code', 'SalesRequestCode', 'SKU', 'UOM', 'Description', 'RequestedSpecification',
-                'RequestedQuantity', 'Status'].concat(commonAuditColumns),
-            statusDefault: 'Active',
-            defaults: { Status: 'Active' }
-        },
-        {
             resourceName: CONFIG.OPERATION_SHEETS.SALES_QUOTATIONS,
-            headers: ['Code', 'SalesRequestCode', 'CustomerCode', 'Date', 'ValidUntilDate', 'Currency',
-                'PriceListCode', 'PromisedDeliveryDate', 'DeliveryTerms', 'PaymentTerms', 'Subtotal',
-                'DiscountAmount', 'TaxableAmount', 'TaxAmount', 'ExtraCharges', 'TotalAmount',
-                'SupersedesQuotationCode', 'ApprovalStatus', 'SentAt', 'AcceptedAt', 'Remarks', 'Progress',
+            headers: ['Code', 'CustomerCode', 'ReceivedDate', 'Channel', 'CustomerRFQNumber', 'ReplyDueDate',
+                'AttachmentLink', 'AssignedTo', 'RequestRemarks', 'DuplicatedFromQuotationCode',
+                'RequirementFulfillments', 'QuoteDate', 'ValidUntilDate', 'Currency', 'PriceListCode',
+                'Subtotal', 'DiscountAmount', 'TaxableAmount', 'TaxAmount', 'ExtraCharges', 'TotalAmount',
+                'OfferRemarks', 'Progress', 'ProgressRequestedAt', 'ProgressRequestedBy',
+                'ProgressRequestedComment', 'ProgressDraftAt', 'ProgressDraftBy', 'ProgressDraftComment',
+                'ProgressQuotationPreparedAt', 'ProgressQuotationPreparedBy', 'ProgressQuotationPreparedComment',
+                'ProgressPendingApprovalAt', 'ProgressPendingApprovalBy', 'ProgressPendingApprovalComment',
+                'ProgressInternallyApprovedAt', 'ProgressInternallyApprovedBy',
+                'ProgressInternallyApprovedComment', 'ProgressChangesRequestedAt', 'ProgressChangesRequestedBy',
+                'ProgressChangesRequestedComment', 'ProgressSentAt', 'ProgressSentBy', 'ProgressSentComment',
+                'ProgressAcceptedAt', 'ProgressAcceptedBy', 'ProgressAcceptedComment', 'ProgressDeclinedAt',
+                'ProgressDeclinedBy', 'ProgressDeclinedComment', 'ProgressCancelledAt', 'ProgressCancelledBy',
+                'ProgressCancelledComment', 'ProgressExpiredAt', 'ProgressExpiredBy', 'ProgressExpiredComment',
                 'Status', 'AccessRegion'].concat(commonAuditColumns),
             statusDefault: 'Active',
-            defaults: { Status: 'Active', Progress: 'DRAFT', ApprovalStatus: 'NOT_REQUIRED', Subtotal: 0, DiscountAmount: 0, TaxableAmount: 0, TaxAmount: 0, ExtraCharges: 0, TotalAmount: 0 }
+            defaults: { Status: 'Active', Progress: 'REQUESTED', RequirementFulfillments: '{}', Subtotal: 0, DiscountAmount: 0, TaxableAmount: 0, TaxAmount: 0, ExtraCharges: 0, TotalAmount: 0 }
         },
         {
             resourceName: CONFIG.OPERATION_SHEETS.SALES_QUOTATION_ITEMS,
-            headers: ['Code', 'SalesQuotationCode', 'SalesRequestItemCode', 'SKU', 'UOM', 'Description',
-                'OfferedSpecification', 'Quantity', 'Rate', 'DiscountAmount', 'TaxCode', 'TaxRate',
+            headers: ['Code', 'SalesQuotationCode', 'RequestedSKU', 'RequestedUOM', 'RequestedDescription',
+                'RequestedSpecification', 'RequestedQuantity', 'QuotedSKU', 'QuotedUOM', 'OfferedDescription',
+                'OfferedSpecification', 'QuotedQuantity', 'Rate', 'DiscountAmount', 'TaxCode', 'TaxRate',
                 'TaxableAmount', 'TaxAmount', 'LineTotal', 'DeviationNote', 'Status'].concat(commonAuditColumns),
             statusDefault: 'Active',
             defaults: { Status: 'Active', DiscountAmount: 0, TaxableAmount: 0, TaxAmount: 0, LineTotal: 0 }

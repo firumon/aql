@@ -10,7 +10,11 @@ const { schemas, resources } = vm.runInNewContext(sources.join('\n') + `
     initAppResourcesCodeConfig();
     ({ schemas: setup_getOperationSchemas(), resources: APP_RESOURCES_CODE_CONFIG });
 `);
-const names = ['SalesRequests', 'SalesRequestItems', 'SalesQuotations', 'SalesQuotationItems'];
+const names = ['SalesQuotations', 'SalesQuotationItems'];
+for (const removed of ['SalesRequests', 'SalesRequestItems']) {
+    assert.ok(schemas.every(schema => schema.resourceName !== removed));
+    assert.ok(resources.every(resource => resource.Name !== removed));
+}
 for (const name of names) {
     const matches = schemas.filter(schema => schema.resourceName === name);
     const configs = resources.filter(resource => resource.Name === name);
@@ -31,4 +35,21 @@ for (const name of names) {
     assert.equal(config.IsActive, 'FALSE', name);
     assert.equal(config.Menu, '[]', name);
 }
-console.log('Verified all four Sales quotation setup and resource definitions.');
+const quote = resources.find(resource => resource.Name === 'SalesQuotations');
+const quoteHeaders = schemas.find(schema => schema.resourceName === quote.Name).headers;
+const item = resources.find(resource => resource.Name === 'SalesQuotationItems');
+const itemHeaders = schemas.find(schema => schema.resourceName === item.Name).headers;
+assert.equal(quote.CodePrefix, 'SQUT');
+assert.equal(JSON.parse(quote.DefaultValues).Progress, 'REQUESTED');
+assert.equal(JSON.parse(quote.DefaultValues).RequirementFulfillments, '{}');
+assert.equal(quote.RequiredHeaders, 'CustomerCode,ReceivedDate');
+assert.ok(!quoteHeaders.includes('ApprovalStatus'));
+assert.equal(item.ParentResource, quote.Name);
+assert.equal(item.RequiredHeaders, 'SalesQuotationCode');
+assert.ok(itemHeaders.includes('RequestedQuantity') && itemHeaders.includes('QuotedQuantity'));
+assert.ok(!Object.hasOwn(JSON.parse(item.DefaultValues), 'QuotedQuantity'));
+for (const progress of JSON.parse(quote.Options).Progress) {
+    const suffix = progress.split('_').map(word => word[0] + word.slice(1).toLowerCase()).join('');
+    for (const part of ['At', 'By', 'Comment']) assert.ok(quoteHeaders.includes('Progress' + suffix + part), progress);
+}
+console.log('Verified two Sales quotation sheets, the SQUT code, and all Progress stamps.');

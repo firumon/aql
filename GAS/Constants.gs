@@ -51,8 +51,6 @@ const CONFIG = {
     RFQ_SUPPLIERS: 'RFQSuppliers',
     SUPPLIER_QUOTATIONS: 'SupplierQuotations',
     SUPPLIER_QUOTATION_ITEMS: 'SupplierQuotationItems',
-    SALES_REQUESTS: 'SalesRequests',
-    SALES_REQUEST_ITEMS: 'SalesRequestItems',
     SALES_QUOTATIONS: 'SalesQuotations',
     SALES_QUOTATION_ITEMS: 'SalesQuotationItems',
     PURCHASE_ORDERS: 'PurchaseOrders',
