@@ -6,6 +6,7 @@ function setup_getOperationSchemas() {
     const commonAuditColumns = ['CreatedAt', 'UpdatedAt', 'Revision', 'CreatedBy', 'UpdatedBy'];
 
     return [
+        ...setup_getSalesQuotationSchemas_(commonAuditColumns),
         {
             resourceName: CONFIG.OPERATION_SHEETS.PROCUREMENTS,
             headers: ['Code', 'Progress', 'ProgressCancelledAt', 'ProgressCancelledBy', 'ProgressCancelledComment',

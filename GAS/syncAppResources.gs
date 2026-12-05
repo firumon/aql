@@ -3184,6 +3184,7 @@ function initAppResourcesCodeConfig() {
             TaxCode: CONFIG.MASTER_SHEETS.TAXES
         })
     },
+    ...getSalesQuotationResourceConfigs_(),
     // --- FUNCTIONAL RESOURCES ---
     {
         Name: 'BulkUploadMasters',
